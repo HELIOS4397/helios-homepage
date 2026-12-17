@@ -460,6 +460,10 @@ const cp = (fn) => async (req, res) => {
 };
 app.get("/api/coupang/status", cp(async () => ({ ...(await coupang.status()), settings: await coupang.getSettings(), categories: coupang.CATEGORIES, auto: await coupang.autoState() })));
 app.post("/api/coupang/connect", cp((req) => coupang.connect(req.body || {})));
+app.post("/api/coupang/demo", cp(() => coupang.connectDemo()));
+app.get("/api/coupang/demo-image/:key.png", async (req, res) => {
+  try { res.sendFile(await coupang.demoImage(req.params.key)); } catch (e) { res.status(404).send(e.message); }
+});
 app.post("/api/coupang/disconnect", cp(async () => (await coupang.disconnect(), { ok: true })));
 app.post("/api/coupang/settings", cp((req) => coupang.saveSettings(req.body || {})));
 app.get("/api/coupang/candidates", cp(() => coupang.latest()));

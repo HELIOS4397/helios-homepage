@@ -574,7 +574,7 @@
         <div><label>Secret Key *</label><input type="password" id="cpSk" autocomplete="off" /></div>
         <div><label>채널 ID (선택)</label><input type="text" id="cpSub" placeholder="예) shorts01" autocomplete="off" /></div>
       </div>
-      <div style="margin-top:8px"><button id="cpConnect">연결하기</button></div>
+      <div class="inline" style="margin-top:8px"><button id="cpConnect">연결하기</button><button class="ghost" id="cpDemo">🎮 키 없이 체험하기 (예시 데이터)</button></div>
       <details><summary>키 받는 법</summary><ol>
         <li><a href="https://partners.coupang.com" target="_blank">쿠팡 파트너스</a>에 로그인 → 추가기능 → <b>Open API</b>에서 키 발급 (최종 승인된 파트너만 가능)</li>
         <li>채널 ID는 파트너스 '채널 관리'에 등록한 이름을 쓰세요. 등록 안 된 채널 ID로 생긴 클릭은 수익에서 빠질 수 있습니다</li>
@@ -1430,9 +1430,10 @@ async function cpLoad() {
 function cpRender(s) {
   cpState.status = s;
   $("cpDot").className = "dot" + (s.connected ? " on" : "");
-  $("cpWho").innerHTML = s.connected ? `연결됨 · 키 <code>${escHtml(s.keyHint)}</code>${s.subId ? ` · 채널 <b>${escHtml(s.subId)}</b>` : " · 채널 ID 없음"}` : "쿠팡 파트너스가 연결되지 않았습니다";
+  $("cpWho").innerHTML = s.demo ? `<b>체험 모드</b> · 지어낸 예시 상품·순위로 움직입니다. 진짜 쿠팡과는 관계없어요. (연결 해제하면 끝)` : s.connected ? `연결됨 · 키 <code>${escHtml(s.keyHint)}</code>${s.subId ? ` · 채널 <b>${escHtml(s.subId)}</b>` : " · 채널 ID 없음"}` : "쿠팡 파트너스가 연결되지 않았습니다";
   $("cpSetup").style.display = s.connected ? "none" : "";
   $("cpDisconnect").style.display = s.connected ? "" : "none";
+  $("cpDisconnect").textContent = s.demo ? "체험 끝내기" : "연결 해제";
   $("cpMeter").style.width = Math.min(100, s.calls.lastHour / s.calls.limit * 100) + "%";
   $("cpMeterTxt").textContent = `${s.calls.lastHour}/${s.calls.limit}`;
   if (s.lockedUntil) msg("cpMsg", `쿠팡이 호출을 막아 ${new Date(s.lockedUntil).toLocaleString("ko-KR")}까지 쉬는 중입니다.`, "warn");
@@ -1478,9 +1479,20 @@ $("cpConnect").onclick = async () => {
   } catch (e) { msg("cpMsg", e.message); }
   finally { $("cpConnect").disabled = false; $("cpConnect").textContent = "연결하기"; }
 };
+$("cpDemo").onclick = async () => {
+  $("cpDemo").disabled = true;
+  try {
+    const s = await cpJson("/api/coupang/demo", {});
+    $("cpCats").innerHTML = ""; cpRender(await cpJson("/api/coupang/status"));
+    msg("cpMsg", "체험 모드를 켰어요. 2단계에서 '지금 리서치'를 눌러 보세요. 어제·일주일 전 기록을 미리 넣어 둬서 바로 급상승이 보입니다.", "ok");
+    $("cpResearch").scrollIntoView({ behavior: "smooth", block: "center" });
+  } catch (e) { msg("cpMsg", e.message); }
+  finally { $("cpDemo").disabled = false; }
+};
 $("cpDisconnect").onclick = async () => {
-  if (!confirm("쿠팡 파트너스 연결을 해제할까요? (저장된 키 삭제)")) return;
+  if (!confirm(cpState.status?.demo ? "체험 모드를 끝낼까요? (예시 기록도 지워집니다)" : "쿠팡 파트너스 연결을 해제할까요? (저장된 키 삭제)")) return;
   await cpJson("/api/coupang/disconnect", {});
+  cpState.items = []; cpState.picked.clear(); $("cpList").innerHTML = ""; msg("cpResMsg", ""); cpPicked();
   cpRender(await cpJson("/api/coupang/status"));
 };
 

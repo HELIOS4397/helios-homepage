@@ -18,6 +18,7 @@ import { CRED_DIR, DATA_DIR } from "./paths.js";
 import { hasClaudeCredentials } from "./script.js";
 import * as office from "./office.js";
 import * as batch from "./batch.js";
+import * as demo from "./coupangDemo.js";
 
 const BASE = process.env.COUPANG_API_BASE || "https://api-gateway.coupang.com"; // 시험용으로 바꿀 수 있음
 const API = "/v2/providers/affiliate_open_api/apis/openapi/v1";
@@ -86,6 +87,7 @@ export async function status() {
   const led = await ledger();
   return {
     connected: Boolean(c),
+    demo: Boolean(c?.demo),
     subId: c?.subId || "",
     keyHint: c ? c.accessKey.slice(0, 4) + "…" + c.accessKey.slice(-3) : "",
     verifiedAt: c?.verifiedAt || null,
@@ -96,6 +98,18 @@ export async function status() {
     running: busy,
   };
 }
+const origin = () => `http://localhost:${process.env.PORT || 3939}`;
+/** 체험 모드 연결: 키 없이 가짜 데이터로 전체 흐름을 시연 */
+export async function connectDemo() {
+  await mkdir(CRED_DIR, { recursive: true });
+  await writeJson(CRED_FILE, { accessKey: "demo-key", secretKey: "demo", subId: "demo", demo: true, verifiedAt: Date.now() });
+  // 진짜 기록과 섞이지 않게 기존 기록을 비우고, 어제·일주일 전 기록을 미리 깔아 둠
+  for (const f of await listSnapshots()) await unlink(join(SNAP_DIR, f)).catch(() => {});
+  for (const snap of demo.seedSnapshots(demo.DEMO_CATEGORIES, origin())) await writeJson(join(SNAP_DIR, `${snap.ts}.json`), snap);
+  await saveSettings({ categories: demo.DEMO_CATEGORIES });
+  return status();
+}
+export const demoImage = demo.image;
 export async function connect({ accessKey, secretKey, subId }) {
   accessKey = String(accessKey || "").trim(); secretKey = String(secretKey || "").trim(); subId = String(subId || "").trim();
   if (!accessKey || !secretKey) throw new Error("Access Key와 Secret Key를 모두 넣어 주세요");
@@ -107,7 +121,9 @@ export async function connect({ accessKey, secretKey, subId }) {
   return status();
 }
 export async function disconnect() {
+  const c = await creds();
   if (existsSync(CRED_FILE)) await unlink(CRED_FILE);
+  if (c?.demo) for (const f of await listSnapshots()) await unlink(join(SNAP_DIR, f)).catch(() => {}); // 체험 기록 정리
 }
 
 // ---------------- 호출 기록 · 제한 ----------------
@@ -118,6 +134,7 @@ async function ledger() {
 }
 /** 앞으로 n번 부를 수 있는지 (최근 1시간 기준) */
 export async function budget() {
+  if ((await creds())?.demo) return 999; // 체험 모드는 쿠팡을 부르지 않음
   const l = await ledger();
   if (l.lockedUntil > Date.now()) return 0;
   return Math.max(0, HOURLY_LIMIT - l.calls.length);
@@ -143,6 +160,7 @@ function call(method, endpoint, qs, body, override) {
   const run = async () => {
     const c = override || (await creds());
     if (!c) throw new Error("쿠팡 파트너스가 연결되지 않았습니다");
+    if (c.demo) { await new Promise((r) => setTimeout(r, 400)); return demo.respond(endpoint, origin()); }
     const l = await ledger();
     if (l.lockedUntil > Date.now()) throw new Error(`쿠팡 호출이 ${new Date(l.lockedUntil).toLocaleString("ko-KR")}까지 멈춰 있습니다 (제한 보호)`);
     if (l.calls.length >= HOURLY_LIMIT) throw new Error(`최근 1시간 쿠팡 호출 ${l.calls.length}회 — 계정 정지를 막기 위해 잠시 멈춥니다. 1시간 안에 다시 시도하세요.`);
