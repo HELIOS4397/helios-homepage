@@ -42,6 +42,25 @@ export ANTHROPIC_API_KEY=sk-ant-... # Windows PowerShell: $env:ANTHROPIC_API_KEY
 
 기본 모델은 `claude-opus-5-5`이며 `CLAUDE_MODEL` 환경변수로 바꿀 수 있습니다.
 
+## 🏢 AI 오피스 (픽셀아트 사무실)
+
+제작 과정을 **픽셀아트 사무실 속 로봇 에이전트들**로 보여 줍니다. 실제 작업이 진행되면 대표가 팀장에게 지시하고, 팀장은 팀원 로봇 자리로 걸어가 일을 맡기고, 팀원끼리 결과물을 넘기며 협업한 뒤 보고하는 모습이 실시간으로 움직입니다.
+
+| 팀 | 팀장 | 팀원 로봇 (실제로 하는 일) |
+|---|---|---|
+| 대표실 | 대표 👑 | 새 작업 접수, 최종 보고 받기 |
+| 기획팀 | 기획팀장 | 상품분석봇(상품 페이지 분석), 트렌드분석봇(레퍼런스 공식), 대본작가봇(AI 대본) |
+| 제작팀 | 제작팀장 | 이미지봇(ChatGPT 이미지), 성우봇(나레이션), 편집봇(FFmpeg 렌더링) |
+| 배포팀 | 배포팀장 | 유튜브봇, 인스타봇, 틱톡봇 |
+
+- **실행창 = 말풍선:** 일하는 로봇 머리 위에 터미널 모양의 말풍선이 떠서 지금 하는 일과 진행률을 보여 줍니다. 지시·인계·보고는 대화 말풍선으로 나오고, 오른쪽 **실행창**에 대화 기록으로 쌓입니다.
+- **보는 곳:** 위쪽 **🏢 AI 오피스** 탭(크게), 또는 제작 화면 오른쪽 아래의 **작은 오피스 창**(접기 가능, 누르면 크게). 따로 열려면 `http://localhost:3939/office.html`.
+- **미니맵 · 카메라:** [전체 보기] / [따라가기](방금 말한 로봇을 따라 확대). 미니맵을 누르거나 드래그해서 이동, 휠로 확대·축소.
+- **▶ 시연 보기:** 실제 작업 없이 상품 하나가 기획 → 제작 → 배포되는 흐름을 미리 볼 수 있습니다.
+- 한가할 때는 로봇들이 커피를 마시러 가거나 잡담을 합니다.
+
+동작 방식: 서버가 작업 진행 메시지(대본, 렌더링 장면, 업로드 % 등)를 어느 로봇의 일인지 분류해 `/api/office/stream`(Server-Sent Events)으로 내보내고(`lib/office.js`), 화면(`public/office.html`)이 이를 로봇의 이동·대화 애니메이션으로 바꿉니다. 그림은 모두 코드로 그린 픽셀아트라 외부 이미지가 필요 없습니다.
+
 ## ChatGPT로 이미지 만들기 (Codex CLI)
 
 OpenAI의 **Codex CLI**에 ChatGPT 계정으로 로그인해 두면, 앱이 `codex exec`를 실행해 Codex에 들어 있는 이미지 생성 도구로 이미지를 만듭니다. **API 키나 별도 요금 없이 ChatGPT 요금제의 이미지 생성 한도 안에서** 씁니다.
@@ -181,7 +200,7 @@ codex login status          # "Logged in using ChatGPT" 가 나오면 준비 끝
 
 ```
 shorts-maker/
-├─ server.js          # Express 서버, API (/api/scrape, /api/script, /api/render, /api/jobs/:id, /api/library, /api/youtube/*, /api/instagram/*, /api/tiktok/*, /api/imagegen)
+├─ server.js          # Express 서버, API (/api/scrape, /api/script, /api/render, /api/jobs/:id, /api/library, /api/youtube/*, /api/instagram/*, /api/tiktok/*, /api/imagegen, /api/office/stream)
 ├─ lib/scrape.js      # 상품 페이지 분석
 ├─ lib/script.js      # Claude 대본 생성 + 템플릿 대본
 ├─ lib/tts.js         # Edge TTS 음성
@@ -190,10 +209,12 @@ shorts-maker/
 ├─ lib/instagram.js   # 인스타그램 릴스 연결 + 업로드
 ├─ lib/tiktok.js      # 틱톡 연결(PKCE) + 초안/바로 게시
 ├─ lib/imagegen.js    # ChatGPT(Codex CLI) 이미지 생성
+├─ lib/office.js      # AI 오피스: 작업 진행 → 에이전트 지시·협업 이벤트(SSE)
 ├─ lib/references.js  # 레퍼런스 공식: 기본 공식, 인기 쇼츠 검색, 분석
 ├─ lib/pipeline.js    # 영상 한 편 만들기·업로드 공통 처리
 ├─ lib/batch.js       # CSV 일괄 제작
 ├─ public/index.html  # 웹 UI
+├─ public/office.html # AI 오피스 (픽셀아트 사무실, 로봇 에이전트, 말풍선 실행창)
 ├─ scripts/fetch-fonts.js
 ├─ fonts/             # Noto Sans KR (npm install 시 자동 다운로드)
 ├─ work/              # 작업 임시 파일

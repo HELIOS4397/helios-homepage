@@ -16,12 +16,17 @@ import { ROOT, WORK, OUTPUT, fetchImages, produceShort, uploadToYouTube, uploadT
 import * as instagram from "./lib/instagram.js";
 import * as tiktok from "./lib/tiktok.js";
 import * as imagegen from "./lib/imagegen.js";
+import * as office from "./lib/office.js";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
 app.use(express.static(join(ROOT, "public")));
 app.use("/output", express.static(OUTPUT));
 app.use("/gen", express.static(join(WORK, "gen")));
+app.use("/fonts", express.static(FONTS_DIR));
+
+// AI 오피스 실시간 이벤트 (Server-Sent Events)
+app.get("/api/office/stream", office.stream);
 
 const upload = multer({
   storage: multer.diskStorage({
@@ -46,20 +51,37 @@ app.get("/api/status", (_req, res) => {
 
 // 1) 상품 URL 분석
 app.post("/api/scrape", async (req, res) => {
+  const t = office.task("scrape", hostOf(req.body?.url));
   try {
-    res.json(await scrapeProduct(req.body.url));
+    t.step(["scout"], "상품 페이지 분석 중");
+    const p = await scrapeProduct(req.body.url);
+    t.done(`「${p.name || "상품"}」 정보 찾았어요. 이미지 ${p.images?.length || 0}장!`);
+    res.json(p);
   } catch (e) {
+    t.fail(e.message);
     res.status(400).json({ error: e.message });
   }
 });
+function hostOf(u) {
+  try {
+    return new URL(u).hostname.replace(/^www\./, "") + " 상품";
+  } catch {
+    return "상품 페이지";
+  }
+}
 
 // 1.5) 레퍼런스(잘 된 쇼츠 공식)
 app.get("/api/references", async (_req, res) => res.json(await refs.listPatterns()));
 app.post("/api/references/search", async (req, res) => {
+  const t = office.task("reference", "인기 쇼츠 검색");
   try {
     const { query, days, minViews } = req.body || {};
-    res.json(await refs.findViral({ query: query || "추천템", days: +days || 90, minViews: +minViews || 1_000_000 }));
+    t.step(["analyst"], `「${query || "추천템"}」 인기 쇼츠 찾는 중`);
+    const found = await refs.findViral({ query: query || "추천템", days: +days || 90, minViews: +minViews || 1_000_000 });
+    t.done(`조회수 높은 쇼츠 ${found.length ?? found.videos?.length ?? 0}개 찾았어요.`);
+    res.json(found);
   } catch (e) {
+    t.fail(e.message);
     res.status(400).json({ error: e.message });
   }
 });
@@ -71,9 +93,14 @@ app.post("/api/references/lookup", async (req, res) => {
   }
 });
 app.post("/api/references/analyze", async (req, res) => {
+  const t = office.task("reference", "레퍼런스 분석");
   try {
-    res.json(await refs.analyzeReferences(req.body?.videos, req.body?.notes));
+    t.step(["analyst"], `인기 쇼츠 ${req.body?.videos?.length || 0}개 공식 분석 중`);
+    const r = await refs.analyzeReferences(req.body?.videos, req.body?.notes);
+    t.done(`새 공식 「${r.name || r.pattern?.name || "레퍼런스"}」 저장했어요.`);
+    res.json(r);
   } catch (e) {
+    t.fail(e.message);
     res.status(400).json({ error: e.message });
   }
 });
@@ -88,10 +115,16 @@ app.delete("/api/references/:id", async (req, res) => {
 
 // 2) 대본 생성 (referenceId가 있으면 해당 공식 적용)
 app.post("/api/script", async (req, res) => {
+  const t = office.task("script", req.body?.name);
   try {
     const body = { ...req.body, reference: await refs.getPattern(req.body?.referenceId) };
-    res.json(await generateScript(body));
+    if (body.reference) t.step(["analyst"], `「${body.reference.name}」 공식 꺼내는 중`);
+    t.step(["writer"], hasClaudeCredentials() ? "Claude로 대본 쓰는 중" : "템플릿으로 대본 쓰는 중");
+    const s = await generateScript(body);
+    t.done(`대본 완성! 장면 ${s.scenes?.length || 0}개${s.source === "claude" ? " (Claude)" : ""}`);
+    res.json(s);
   } catch (e) {
+    t.fail(e.message);
     res.status(500).json({ error: e.message });
   }
 });
@@ -113,7 +146,7 @@ app.post(
       return res.status(400).json({ error: "payload JSON 오류" });
     }
 
-    const job = { id: jobId, status: "running", progress: 0, message: "준비 중", createdAt: Date.now() };
+    const job = office.track({ id: jobId, status: "running", progress: 0, message: "준비 중", createdAt: Date.now() }, { kind: "render", title: payload.product?.name || "새 쇼츠" });
     jobs.set(jobId, job);
     res.json({ jobId });
 
@@ -257,7 +290,7 @@ app.post("/api/youtube/upload", async (req, res) => {
     return res.status(400).json({ error: "영상 파일을 찾을 수 없습니다" });
   }
   const jobId = randomUUID().slice(0, 8);
-  const job = { id: jobId, status: "running", progress: 0, message: "유튜브 업로드 준비 중", createdAt: Date.now() };
+  const job = office.track({ id: jobId, status: "running", progress: 0, message: "유튜브 업로드 준비 중", createdAt: Date.now() }, { kind: "youtube", title: name.replace(/^\d{4}-\d{2}-\d{2}_/, "").replace(/_[0-9a-f-]+$/, "").replace(/_/g, " ") });
   jobs.set(jobId, job);
   res.json({ jobId });
   try {
@@ -328,7 +361,7 @@ for (const [platform, fn] of [["instagram", uploadToInstagram], ["tiktok", uploa
       return res.status(400).json({ error: "영상 파일을 찾을 수 없습니다" });
     }
     const jobId = randomUUID().slice(0, 8);
-    const job = { id: jobId, status: "running", progress: 0, message: "업로드 준비 중", createdAt: Date.now() };
+    const job = office.track({ id: jobId, status: "running", progress: 0, message: "업로드 준비 중", createdAt: Date.now() }, { kind: platform, title: name.replace(/^\d{4}-\d{2}-\d{2}_/, "").replace(/_[0-9a-f-]+$/, "").replace(/_/g, " ") });
     jobs.set(jobId, job);
     res.json({ jobId });
     try {
@@ -370,7 +403,7 @@ app.post("/api/imagegen", upload.array("refs", 4), async (req, res) => {
   } catch (e) {
     return res.status(400).json({ error: e.message });
   }
-  const job = { id, status: "running", progress: 0, message: "준비 중", createdAt: Date.now() };
+  const job = office.track({ id, status: "running", progress: 0, message: "준비 중", createdAt: Date.now() }, { kind: "imagegen", title: `${parse(req.body.product, {}).name || "상품"} 이미지 ${items.length}장` });
   jobs.set(id, job);
   res.json({ jobId: id, count: items.length });
   try {

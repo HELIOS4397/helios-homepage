@@ -8,6 +8,7 @@ import { generateScript } from "./script.js";
 import { listPatterns, getPattern } from "./references.js";
 import { WORK, OUTPUT, fetchImages, produceShort, uploadToYouTube, uploadToInstagram, uploadToTikTok, affiliateComment } from "./pipeline.js";
 import { buildPrompts, generate as generateImages } from "./imagegen.js";
+import * as office from "./office.js";
 
 const BATCH_DIR = join(WORK, "batches");
 await mkdir(BATCH_DIR, { recursive: true });
@@ -149,14 +150,20 @@ export function startBatch({ products, files, settings }) {
     status: "running",
     createdAt: Date.now(),
     settings: { ...settings, bgm: settings.bgm ? "(업로드됨)" : "" },
-    items: products.map((p) => ({
-      row: p.row,
-      name: p.name || p.url,
-      status: p.errors ? "error" : "waiting",
-      progress: 0,
-      message: p.errors ? p.errors.join(", ") : "대기 중",
-    })),
+    items: products.map((p, i) =>
+      office.track(
+        {
+          row: p.row,
+          name: p.name || p.url,
+          status: p.errors ? "error" : "waiting",
+          progress: 0,
+          message: p.errors ? p.errors.join(", ") : "대기 중",
+        },
+        { kind: "batch", title: `[${i + 1}/${products.length}] ${p.name || "상품"}` }
+      )
+    ),
   };
+  office.say("director", `CSV 일괄 제작 ${products.length}개 들어왔어요! 하나씩 갑니다.`);
   batches.set(id, b);
   run(b, products, files, settings).catch((e) => {
     b.status = "error";
@@ -337,6 +344,8 @@ async function run(b, products, files, s) {
   for (const it of b.items) if (it.status === "waiting") Object.assign(it, { status: "skipped", message: "취소됨" });
   b.status = b.cancelled ? "cancelled" : "done";
   b.finishedAt = Date.now();
+  const ok = b.items.filter((x) => x.status === "done").length;
+  office.say("director", b.cancelled ? `일괄 제작 취소됨. ${ok}개까지 만들었어요.` : `일괄 제작 끝! 완료 ${ok} · 실패 ${b.items.filter((x) => x.status === "error").length}개. 모두 수고했어요 🎉`);
   b.resultCsv = await writeResultCsv(b);
   await saveBatch(b);
 }

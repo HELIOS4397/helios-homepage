@@ -101,6 +101,14 @@
   .detail .refs a { color: var(--ink); margin-right: 10px; }
   .modes { display: flex; gap: 4px; margin-left: 18px; background: #e6e1d6; padding: 3px; border-radius: 10px; }
   .modes button { background: transparent; color: var(--muted); border: 0; padding: 6px 14px; font-size: 14px; }
+  #miniOffice { position: fixed; right: 16px; bottom: 16px; width: 380px; z-index: 50; background: #17151f; border: 3px solid #1d1b26; border-radius: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  #miniOffice .moHead { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; background: #24212f; color: #ece9f6; font-size: 12.5px; font-weight: 700; }
+  #miniOffice .moHead span { flex: 1; }
+  #miniOffice .moHead button { background: #f4f1ff; color: #1d1b26; border: 0; border-radius: 2px; padding: 0 8px; font-size: 13px; line-height: 20px; }
+  #miniOffice iframe { display: block; width: 100%; height: 240px; border: 0; }
+  #miniOffice.closed iframe { display: none; }
+  #miniOffice.closed { width: 210px; }
+  @media (max-width: 700px) { #miniOffice { width: calc(100vw - 32px); } }
   .modes button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
   table.grid { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
   table.grid th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 2px solid var(--ink); }
@@ -143,7 +151,7 @@
 <header>
   <h1>🎬 쇼핑 쇼츠 <b>자동 제작기</b></h1>
   <span style="color:var(--muted);font-size:13px">상품 정보 → AI 대본 → AI 음성·자막 → 9:16 쇼츠 영상</span>
-  <div class="modes"><button class="on" data-mode="singleMode">한 개 만들기</button><button data-mode="batchMode">CSV 일괄 제작</button></div>
+  <div class="modes"><button class="on" data-mode="singleMode">한 개 만들기</button><button data-mode="batchMode">CSV 일괄 제작</button><button data-mode="officeMode">🏢 AI 오피스</button></div>
   <div class="st" id="sysStatus">상태 확인 중…</div>
 </header>
 
@@ -539,6 +547,15 @@
   </div>
 </aside>
 </main>
+<main id="officeMode" style="display:none;max-width:none;padding:0;grid-template-columns:1fr">
+  <iframe id="officeFrame" title="AI 오피스" style="display:block;width:100%;height:calc(100vh - 64px);border:0;background:#17151f"></iframe>
+</main>
+
+<!-- 작은 AI 오피스 창: 작업할 때 로봇들이 말풍선으로 진행 상황을 알려 줌 -->
+<div id="miniOffice">
+  <div class="moHead"><span>🏢 AI 오피스 · 실시간</span><button id="moBig" title="크게 보기">⤢</button><button id="moToggle" title="접기">–</button></div>
+  <iframe id="moFrame" title="AI 오피스 작은 창"></iframe>
+</div>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -1124,9 +1141,24 @@ loadIg(); loadTt();
 // ================= CSV 일괄 제작 =================
 document.querySelectorAll(".modes button").forEach(b => b.onclick = () => {
   document.querySelectorAll(".modes button").forEach(x => x.classList.toggle("on", x === b));
-  for (const id of ["singleMode", "batchMode"]) $(id).style.display = id === b.dataset.mode ? "" : "none";
+  for (const id of ["singleMode", "batchMode", "officeMode"]) $(id).style.display = id === b.dataset.mode ? "" : "none";
   if (b.dataset.mode === "batchMode") { fillBatchSelects(); loadBatchHistory(); }
+  const office = b.dataset.mode === "officeMode";
+  if (office && !$("officeFrame").src) $("officeFrame").src = "/office.html";
+  $("miniOffice").style.display = office ? "none" : "";
 });
+// 작은 오피스 창 (접기 상태 기억)
+function setMiniOffice(open) {
+  $("miniOffice").classList.toggle("closed", !open);
+  $("moToggle").textContent = open ? "–" : "+";
+  if (open && !$("moFrame").src) $("moFrame").src = "/office.html?mini=1";
+  localStorage.setItem("miniOffice", open ? "1" : "0");
+}
+setMiniOffice(localStorage.getItem("miniOffice") !== "0");
+$("moToggle").onclick = () => setMiniOffice($("miniOffice").classList.contains("closed"));
+const openOffice = () => document.querySelector('.modes button[data-mode="officeMode"]').click();
+$("moBig").onclick = openOffice;
+addEventListener("message", (e) => { if (e.origin === location.origin && e.data?.type === "office-open") openOffice(); });
 const bState = { products: [], polling: null };
 const STATUS = { waiting: "대기", scraping: "페이지 분석", images: "이미지", script: "대본", render: "영상 제작", upload: "업로드", done: "완료", error: "실패", skipped: "건너뜀" };
 
