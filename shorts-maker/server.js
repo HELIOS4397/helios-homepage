@@ -15,11 +15,13 @@ import * as batch from "./lib/batch.js";
 import { ROOT, WORK, OUTPUT, fetchImages, produceShort, uploadToYouTube, uploadToInstagram, uploadToTikTok } from "./lib/pipeline.js";
 import * as instagram from "./lib/instagram.js";
 import * as tiktok from "./lib/tiktok.js";
+import * as imagegen from "./lib/imagegen.js";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
 app.use(express.static(join(ROOT, "public")));
 app.use("/output", express.static(OUTPUT));
+app.use("/gen", express.static(join(WORK, "gen")));
 
 const upload = multer({
   storage: multer.diskStorage({
@@ -337,6 +339,54 @@ for (const [platform, fn] of [["instagram", uploadToInstagram], ["tiktok", uploa
     }
   });
 }
+
+// ---------------- ChatGPT(Codex CLI) 이미지 생성 ----------------
+app.get("/api/imagegen/status", async (req, res) => {
+  res.json({ ...(await imagegen.status({ fresh: req.query.fresh === "1" })), kinds: imagegen.KINDS });
+});
+
+// multipart: refs(참고 이미지 파일) + kind, count, custom, product(JSON), scenes(JSON), refUrls(JSON)
+app.post("/api/imagegen", upload.array("refs", 4), async (req, res) => {
+  const id = req.jobId || randomUUID().slice(0, 8);
+  const parse = (v, d) => {
+    try {
+      return v ? JSON.parse(v) : d;
+    } catch {
+      return d;
+    }
+  };
+  let items;
+  const refFiles = (req.files || []).map((f) => f.path);
+  const refUrls = parse(req.body.refUrls, []).filter((u) => /^https?:\/\//i.test(u)).slice(0, 4 - refFiles.length);
+  try {
+    items = imagegen.buildPrompts({
+      product: parse(req.body.product, {}),
+      kind: req.body.kind,
+      count: +req.body.count || 2,
+      scenes: parse(req.body.scenes, []),
+      custom: req.body.custom,
+      hasRef: refFiles.length + refUrls.length > 0,
+    });
+  } catch (e) {
+    return res.status(400).json({ error: e.message });
+  }
+  const job = { id, status: "running", progress: 0, message: "준비 중", createdAt: Date.now() };
+  jobs.set(id, job);
+  res.json({ jobId: id, count: items.length });
+  try {
+    const refs = [...refFiles, ...(await fetchImages(refUrls, join(WORK, id, "uploads"), "ref"))];
+    const out = await imagegen.generate({
+      items,
+      refs,
+      outDir: join(WORK, "gen", id),
+      onProgress: (p, m) => Object.assign(job, { progress: p, message: m }),
+    });
+    job.result = { images: out.map((o) => ({ url: `/gen/${id}/${o.file.split(/[\\/]/).pop()}`, label: o.label })), requested: items.length };
+    Object.assign(job, { status: "done", progress: 100, message: out.length < items.length ? `${out.length}/${items.length}장 완성` : "완료" });
+  } catch (e) {
+    Object.assign(job, { status: "error", message: e.message });
+  }
+});
 
 app.get("/api/jobs/:id", (req, res) => {
   const job = jobs.get(req.params.id);

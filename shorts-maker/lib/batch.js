@@ -7,6 +7,7 @@ import { scrapeProduct } from "./scrape.js";
 import { generateScript } from "./script.js";
 import { listPatterns, getPattern } from "./references.js";
 import { WORK, OUTPUT, fetchImages, produceShort, uploadToYouTube, uploadToInstagram, uploadToTikTok, affiliateComment } from "./pipeline.js";
+import { buildPrompts, generate as generateImages } from "./imagegen.js";
 
 const BATCH_DIR = join(WORK, "batches");
 await mkdir(BATCH_DIR, { recursive: true });
@@ -115,7 +116,7 @@ export async function parseProducts(buf, uploadedNames = []) {
     const local = p.images.filter((x) => !/^https?:\/\//i.test(x));
     const missing = local.filter((x) => !names.has(basename(x).toLowerCase()));
     if (missing.length) p.warnings.push(`이미지 파일 없음: ${missing.join(", ")} (함께 선택해 주세요)`);
-    if (!p.images.length && !p.url) p.warnings.push("이미지·상품URL이 없음 → 이미지가 없으면 건너뜀");
+    if (!p.images.length && !p.url) p.warnings.push("이미지·상품URL이 없음 → 건너뜀 (ChatGPT 이미지 '없는 상품만'을 고르면 AI로 만듦)");
     return p;
   });
 }
@@ -170,6 +171,7 @@ async function run(b, products, files, s) {
   let uploadBlocked = "";
   let igBlocked = "";
   let ttBlocked = "";
+  let aiBlocked = "";
 
   for (let i = 0; i < products.length; i++) {
     const p = products[i];
@@ -203,6 +205,35 @@ async function run(b, products, files, s) {
       const remote = p.images.filter((x) => /^https?:\/\//i.test(x));
       let images = [...local, ...(await fetchImages(remote, dir, "img"))];
       if (!images.length) images = await fetchImages(scrapedImages.slice(0, 6), dir, "page");
+
+      // 2-1) ChatGPT(Codex CLI) 이미지: 없는 상품만 / 모든 상품에 연출 컷 추가
+      const ai = s.aiImages;
+      if (ai && ai.mode !== "none" && !aiBlocked && (ai.mode === "add" || !images.length)) {
+        set("images", "ChatGPT로 이미지 만드는 중", 6);
+        try {
+          const items = buildPrompts({
+            product,
+            kind: ai.kind || "lifestyle",
+            count: Math.min(3, +ai.count || 2),
+            hasRef: images.length > 0,
+          });
+          const made = await generateImages({
+            items,
+            refs: ai.kind === "problem" ? [] : images.slice(0, 1),
+            outDir: join(jobDir, "ai"),
+            onProgress: (_pct, m) => set("images", m, 6),
+          });
+          images = [...images, ...made.map((m) => m.file)];
+          it.aiImages = made.length;
+        } catch (e) {
+          const w = `AI 이미지 실패: ${e.message}`;
+          it.warning = [it.warning, w].filter(Boolean).join(" / ");
+          // 로그인·설치·한도 문제는 다음 상품도 똑같이 실패하므로 그만 시도
+          if (/로그인|설치|한도|사용할 수 없습니다/.test(e.message)) aiBlocked = e.message;
+        }
+      } else if (ai && ai.mode !== "none" && aiBlocked && (ai.mode === "add" || !images.length)) {
+        it.warning = [it.warning, `AI 이미지 건너뜀: ${aiBlocked}`].filter(Boolean).join(" / ");
+      }
       if (!images.length) throw new Error("사용할 이미지가 없습니다 (이미지 열 또는 상품URL 확인)");
 
       // 3) 대본

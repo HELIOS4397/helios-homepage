@@ -8,6 +8,7 @@
 | 단계 | 하는 일 | 사용 기술 |
 |---|---|---|
 | 1. 상품 정보 | URL을 넣으면 상품명·가격·설명·이미지를 자동으로 가져옴. 막히면 직접 입력하고 이미지 업로드 | OpenGraph / JSON-LD 파싱 |
+| 1-1. AI 이미지 (선택) | 상품 사진을 참고해 사용 장면·제품 컷·문제 상황 이미지를 만들거나, 대본 장면마다 1장씩 만들어 자동 연결 | ChatGPT 이미지 생성 (Codex CLI, ChatGPT 로그인) |
 | 2. 레퍼런스 공식 | 잘 된 쇼츠의 훅·장면 흐름·호흡·제목 공식을 골라 적용. 기본 공식 5종, 또는 유튜브에서 **최근 N일, 조회수 100만+ 쇼츠**를 찾아 Claude가 분석해 내 공식으로 저장 | YouTube Data API + Claude(썸네일 이미지 분석) |
 | 3. AI 대본 | 훅 → 문제 → 해결 → 장점 → 가격 → CTA 구조의 장면별 대본 + 유튜브 제목/설명/해시태그 생성. 화면에서 바로 수정 가능 | Claude API (키가 없으면 템플릿 대본) |
 | 4. 음성 | 장면별 한국어 신경망 TTS 생성 (선희/인준/현수) | Edge TTS (무료, `msedge-tts`) |
@@ -40,6 +41,34 @@ export ANTHROPIC_API_KEY=sk-ant-... # Windows PowerShell: $env:ANTHROPIC_API_KEY
 ```
 
 기본 모델은 `claude-opus-5-5`이며 `CLAUDE_MODEL` 환경변수로 바꿀 수 있습니다.
+
+## ChatGPT로 이미지 만들기 (Codex CLI)
+
+OpenAI의 **Codex CLI**에 ChatGPT 계정으로 로그인해 두면, 앱이 `codex exec`를 실행해 Codex에 들어 있는 이미지 생성 도구로 이미지를 만듭니다. **API 키나 별도 요금 없이 ChatGPT 요금제의 이미지 생성 한도 안에서** 씁니다.
+
+설정 (한 번만):
+
+```bash
+npm i -g @openai/codex      # 0.123.0 이상 (이미지 생성 모델 지원)
+codex login                 # "Sign in with ChatGPT" 선택 → 브라우저 로그인
+codex login status          # "Logged in using ChatGPT" 가 나오면 준비 끝
+```
+
+- 브라우저가 없는 서버라면 `codex login --device-auth`로 다른 기기에서 로그인할 수 있습니다.
+- `codex` 명령이 PATH에 없으면 `CODEX_BIN=/경로/codex npm start`처럼 위치를 알려 주세요. Codex 설정 폴더를 바꿨다면 `CODEX_HOME`도 같은 값으로 설정합니다.
+
+쓰는 곳:
+- **1단계 "ChatGPT로 이미지 만들기":** 종류(사용 장면, 제품 단독 컷, 디테일 클로즈업, 문제 상황, 직접 입력)와 장 수를 고르면 이미지 목록에 **AI** 표시로 추가됩니다. 올린 상품 사진을 참고 이미지로 넘겨 실제 상품 모양을 유지하게 합니다.
+- **3단계 "🎨 장면별 이미지 만들기":** 대본 장면마다 나레이션·자막에 맞는 이미지를 1장씩 만들고 그 장면에 자동으로 연결합니다(최대 8장면).
+- **CSV 일괄 제작:** "이미지 없는 상품만 AI로 만들기" 또는 "모든 상품에 AI 연출 컷 추가"(1~3장). 한도 초과·로그인 문제가 생기면 나머지 상품은 AI 이미지를 건너뛰고 기존 이미지로 계속 만듭니다.
+
+작동 방식: 이미지는 세로(2:3)·사진풍·글자 없음으로 요청하고, 자막이 올라가는 위·아래는 비워 두도록 프롬프트를 만듭니다. Codex가 만든 이미지(`~/.codex/generated_images/…`)를 작업 폴더(`work/gen/`)로 가져와 씁니다. 요청 내용은 같은 폴더의 `prompt.txt`에서 볼 수 있습니다.
+
+알아둘 점:
+- 한 장에 보통 **30초~1분**, 여러 장은 순서대로 만듭니다. 동시에 여러 요청이 오면 차례로 처리합니다.
+- ChatGPT 요금제마다 이미지 생성 한도가 다릅니다. 한도에 걸리면 앱이 알려 줍니다.
+- AI 이미지는 실제 상품과 다르게 나올 수 있습니다. **상품을 실제와 다르게 보이게 하는 이미지는 쓰지 마세요**(소비자 오인 우려). 상품 사진을 참고로 쓰고, 결과를 꼭 확인하세요. 유튜브 업로드 시 "변경되거나 합성된 콘텐츠" 표시도 켜 두세요.
+- Codex 내부 기능을 이용하는 방식이라 Codex 업데이트에 따라 동작이 바뀔 수 있습니다. 문제가 생기면 `npm i -g @openai/codex@latest`로 업데이트해 보세요.
 
 ## CSV 일괄 제작 (상품 여러 개 한 번에)
 
@@ -152,7 +181,7 @@ export ANTHROPIC_API_KEY=sk-ant-... # Windows PowerShell: $env:ANTHROPIC_API_KEY
 
 ```
 shorts-maker/
-├─ server.js          # Express 서버, API (/api/scrape, /api/script, /api/render, /api/jobs/:id, /api/library, /api/youtube/*, /api/instagram/*, /api/tiktok/*)
+├─ server.js          # Express 서버, API (/api/scrape, /api/script, /api/render, /api/jobs/:id, /api/library, /api/youtube/*, /api/instagram/*, /api/tiktok/*, /api/imagegen)
 ├─ lib/scrape.js      # 상품 페이지 분석
 ├─ lib/script.js      # Claude 대본 생성 + 템플릿 대본
 ├─ lib/tts.js         # Edge TTS 음성
@@ -160,6 +189,7 @@ shorts-maker/
 ├─ lib/youtube.js     # 유튜브 OAuth 연결 + 업로드
 ├─ lib/instagram.js   # 인스타그램 릴스 연결 + 업로드
 ├─ lib/tiktok.js      # 틱톡 연결(PKCE) + 초안/바로 게시
+├─ lib/imagegen.js    # ChatGPT(Codex CLI) 이미지 생성
 ├─ lib/references.js  # 레퍼런스 공식: 기본 공식, 인기 쇼츠 검색, 분석
 ├─ lib/pipeline.js    # 영상 한 편 만들기·업로드 공통 처리
 ├─ lib/batch.js       # CSV 일괄 제작
@@ -172,4 +202,4 @@ shorts-maker/
 
 ## 다음 단계 아이디어
 
-- AI 이미지/영상 생성으로 연출 컷 추가
+- AI 영상 생성으로 움직이는 연출 컷 추가

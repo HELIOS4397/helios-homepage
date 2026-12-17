@@ -114,6 +114,14 @@
   .mini i { display: block; height: 100%; background: var(--accent); }
   .cols { font-size: 12.5px; color: var(--muted); columns: 2; column-gap: 24px; margin: 10px 0 4px; }
   .cols div { break-inside: avoid; margin-bottom: 3px; } .cols b { color: var(--ink); }
+  .gen { margin-top: 14px; border: 1px dashed #cdbf9f; border-radius: 12px; padding: 12px 14px; background: #fffdf7; }
+  .gen .head { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  .gen .head .pill { margin-left: auto; font-size: 12px; }
+  .gen .note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .gen details { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  .gen details ol { padding-left: 18px; margin: 6px 0; }
+  .gen code { background: #efe9dc; padding: 0 4px; border-radius: 4px; }
+  .imgs figure.ai::after { content: "AI"; position: absolute; left: 4px; bottom: 4px; background: #6b3fd4; color: #fff; font-size: 10px; font-weight: 800; padding: 0 5px; border-radius: 4px; }
   .plats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   @media (max-width: 1100px) { .plats { grid-template-columns: 1fr; } }
   .plat select { width: 100%; }
@@ -166,6 +174,38 @@
     <label>상품 이미지 (최소 1장, 3~6장 권장)</label>
     <input type="file" id="files" accept="image/*" multiple />
     <div class="imgs" id="imgs"></div>
+
+    <div class="gen" id="genBox">
+      <div class="head"><b>🎨 ChatGPT로 이미지 만들기</b><span class="pill" id="genPill">확인 중…</span></div>
+      <div class="note" id="genStatus"></div>
+      <div class="row3">
+        <div><label>종류</label><select id="genKind">
+          <option value="lifestyle">사용 장면</option>
+          <option value="hero">제품 단독 컷</option>
+          <option value="detail">디테일 클로즈업</option>
+          <option value="problem">문제 상황 (훅용)</option>
+          <option value="scenes">대본 장면별 1장씩</option>
+          <option value="custom">직접 입력</option>
+        </select></div>
+        <div><label>장 수</label><select id="genCount"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
+        <div><label>참고 이미지</label><select id="genRef">
+          <option value="first">상품 사진 1장 (추천)</option>
+          <option value="all">상품 사진 최대 3장</option>
+          <option value="none">참고 안 함</option>
+        </select></div>
+      </div>
+      <textarea id="genCustom" style="display:none;min-height:60px" placeholder="예) 캠핑장에서 아침 햇살 아래 이 의자에 앉아 커피 마시는 모습"></textarea>
+      <div class="inline" style="margin-top:10px"><button class="ghost" id="btnGen" disabled>✨ 이미지 만들기</button>
+        <span class="note" id="genEta"></span></div>
+      <div class="bar" id="genBarWrap" style="display:none"><i id="genBar"></i></div>
+      <div class="msg" id="genMsg"></div>
+      <div class="note">만든 이미지는 위 목록에 <b>AI</b> 표시로 추가됩니다. 실제 상품과 다르게 보이면 소비자를 오인시킬 수 있으니, 상품 사진을 참고로 쓰고 결과를 꼭 확인하세요.</div>
+      <details id="genHelp"><summary>처음 설정 방법 (한 번만)</summary><ol>
+        <li>Node.js가 설치된 터미널에서 <code>npm i -g @openai/codex</code></li>
+        <li><code>codex login</code> 실행 → <b>Sign in with ChatGPT</b> 선택 → 브라우저에서 로그인</li>
+        <li>이 화면에서 [다시 확인]을 누르면 연결 상태가 표시됩니다. <button class="ghost" id="genRecheck" style="padding:2px 8px;font-size:12px">다시 확인</button></li>
+      </ol>ChatGPT 요금제의 이미지 생성 한도 안에서 쓰며, API 키나 별도 요금이 들지 않습니다. 한 장에 보통 30초~1분 걸립니다.</details>
+    </div>
   </section>
 
   <!-- STEP 2: 레퍼런스 -->
@@ -229,7 +269,8 @@
       <input type="text" id="hook" />
       <div class="scene-head" style="margin-top:14px"><span>#</span><span>나레이션 (음성)</span><span>화면 큰 자막</span><span>이미지</span><span></span></div>
       <div id="scenes"></div>
-      <button class="ghost" id="btnAddScene" style="margin-top:8px">+ 장면 추가</button>
+      <div class="inline" style="margin-top:8px"><button class="ghost" id="btnAddScene">+ 장면 추가</button>
+        <button class="ghost" id="btnSceneGen" title="장면마다 ChatGPT로 이미지를 만들어 자동으로 연결합니다">🎨 장면별 이미지 만들기</button></div>
 
       <label style="margin-top:18px">유튜브 제목</label>
       <input type="text" id="ytTitle" />
@@ -458,6 +499,18 @@
       <label><input type="checkbox" id="bSynthetic" checked /> "변경되거나 합성된 콘텐츠"로 표시</label>
       <label><input type="checkbox" id="bComment" checked /> 제휴링크가 있으면 구매 링크 댓글 자동 작성</label>
     </div>
+    <div class="row" style="margin-top:6px">
+      <div><label>ChatGPT 이미지 (Codex CLI)</label>
+        <select id="bAi">
+          <option value="none">사용 안 함</option>
+          <option value="missing">이미지 없는 상품만 AI로 만들기</option>
+          <option value="add">모든 상품에 AI 연출 컷 추가</option>
+        </select></div>
+      <div id="bAiOpts" style="display:none"><label>종류 · 장 수</label>
+        <div class="inline"><select id="bAiKind"><option value="lifestyle">사용 장면</option><option value="problem">문제 상황</option><option value="hero">제품 단독</option><option value="detail">디테일</option></select>
+        <select id="bAiCount" style="width:90px"><option>1</option><option selected>2</option><option>3</option></select></div></div>
+    </div>
+    <div class="msg" id="bAiMsg"></div>
     <div class="checks">
       <label><input type="checkbox" id="bIg" /> 인스타그램 릴스에도 올리기</label>
       <label><input type="checkbox" id="bTt" /> 틱톡으로도 보내기</label>
@@ -489,7 +542,7 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const state = { remoteImages: [], localFiles: [] };
+const state = { remoteImages: [], localFiles: [], aiFiles: new Set() };
 
 function msg(id, text, kind = "err") {
   const el = $(id);
@@ -522,7 +575,7 @@ function allImages() {
 function renderImgs() {
   const list = allImages();
   $("imgs").innerHTML = list.map((im, i) =>
-    `<figure><img src="${im.src}" referrerpolicy="no-referrer"/><span>${i}</span><button data-i="${i}">✕</button></figure>`).join("");
+    `<figure class="${state.aiFiles.has(im.ref) ? "ai" : ""}"><img src="${im.src}" referrerpolicy="no-referrer"/><span>${i}</span><button data-i="${i}">✕</button></figure>`).join("");
   $("imgs").querySelectorAll("button").forEach(b => b.onclick = () => {
     const im = list[+b.dataset.i];
     if (im.kind === "local") state.localFiles = state.localFiles.filter(f => f !== im.ref);
@@ -530,7 +583,116 @@ function renderImgs() {
     renderImgs(); refreshImageSelects();
   });
 }
-$("files").onchange = (e) => { state.localFiles.push(...e.target.files); e.target.value = ""; renderImgs(); refreshImageSelects(); };
+// 로컬 파일을 추가해도 장면에 연결된 이미지가 바뀌지 않게 (로컬이 URL 이미지보다 앞 번호라서)
+function addLocalFiles(files) {
+  const before = allImages().map(im => im.ref);
+  const picked = [...document.querySelectorAll(".scene .img")].map(sel => before[+sel.value || 0]);
+  state.localFiles.push(...files);
+  renderImgs();
+  const after = allImages().map(im => im.ref);
+  document.querySelectorAll(".scene .img").forEach((sel, k) => {
+    const idx = Math.max(0, after.indexOf(picked[k]));
+    sel.innerHTML = imageOptions(idx);
+  });
+  return files.map(f => after.indexOf(f));
+}
+$("files").onchange = (e) => { addLocalFiles([...e.target.files]); e.target.value = ""; };
+
+// ---- ChatGPT 이미지 생성 (Codex CLI) ----
+const gen = { ok: false, busy: false };
+async function loadGen(fresh) {
+  $("genPill").textContent = "확인 중…"; $("genPill").className = "pill";
+  try {
+    const s = await (await fetch("/api/imagegen/status" + (fresh ? "?fresh=1" : ""))).json();
+    gen.ok = s.installed && s.loggedIn;
+    $("genPill").textContent = gen.ok ? "연결됨" : s.installed ? "로그인 필요" : "설치 필요";
+    $("genPill").className = "pill" + (gen.ok ? " on" : "");
+    $("genStatus").textContent = s.message || "";
+    $("genHelp").open = !gen.ok;
+  } catch { gen.ok = false; $("genPill").textContent = "확인 실패"; }
+  updateGenButtons();
+}
+function updateGenButtons() {
+  $("btnGen").disabled = !gen.ok || gen.busy;
+  $("btnSceneGen").disabled = !gen.ok || gen.busy;
+  const n = $("genKind").value === "scenes" ? $("scenes").children.length || 0 : +$("genCount").value;
+  $("genEta").textContent = gen.busy ? "" : n ? `예상 ${Math.ceil(n / 2)}~${n + 1}분` : "";
+}
+$("genKind").onchange = () => {
+  $("genCustom").style.display = $("genKind").value === "custom" ? "" : "none";
+  $("genCount").disabled = $("genKind").value === "scenes";
+  updateGenButtons();
+};
+$("genCount").onchange = updateGenButtons;
+$("genRecheck").onclick = (e) => { e.preventDefault(); loadGen(true); };
+
+async function runGen(kind) {
+  if (gen.busy) return;
+  const fd = new FormData();
+  const refMode = $("genRef").value;
+  const imgs = allImages().filter(im => !state.aiFiles.has(im.ref)); // AI 이미지는 참고로 쓰지 않음
+  const refs = refMode === "none" || kind === "problem" ? [] : imgs.slice(0, refMode === "all" ? 3 : 1);
+  refs.filter(im => im.kind === "local").forEach(im => fd.append("refs", im.ref));
+  fd.append("refUrls", JSON.stringify(refs.filter(im => im.kind === "remote").map(im => im.ref)));
+  const sceneRows = [...$("scenes").children];
+  const scenes = sceneRows.map(d => ({ narration: d.querySelector(".nar").value.trim(), caption: d.querySelector(".cap").value.trim() }));
+  const p = product();
+  fd.append("kind", kind);
+  fd.append("count", $("genCount").value);
+  fd.append("custom", $("genCustom").value);
+  fd.append("product", JSON.stringify({ name: p.name, features: p.features, target: p.target }));
+  fd.append("scenes", JSON.stringify(scenes));
+  if (!p.name && kind !== "custom") return msg("genMsg", "상품명을 먼저 입력해 주세요.");
+  if (refMode !== "none" && kind !== "problem" && !refs.length) msg("genMsg", "참고할 상품 사진이 없어 설명만으로 만듭니다. 실제 상품과 다르게 나올 수 있어요.", "warn");
+  else msg("genMsg", "");
+
+  gen.busy = true; updateGenButtons();
+  $("genBarWrap").style.display = ""; $("genBar").style.width = "3%";
+  $("btnGen").textContent = "만드는 중…";
+  try {
+    const r = await fetch("/api/imagegen", { method: "POST", body: fd });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    const result = await new Promise((res, rej) => {
+      const tick = async () => {
+        const s = await (await fetch("/api/jobs/" + j.jobId)).json();
+        $("genBar").style.width = (s.progress || 3) + "%";
+        $("genEta").textContent = s.message || "";
+        if (s.status === "running") return setTimeout(tick, 1500);
+        s.status === "error" ? rej(new Error(s.message)) : res(s.result);
+      };
+      tick();
+    });
+    // 받은 이미지를 업로드 파일처럼 추가
+    const files = await Promise.all(result.images.map(async (im, i) => {
+      const b = await (await fetch(im.url)).blob();
+      return new File([b], `ai-${Date.now()}-${i + 1}.png`, { type: b.type || "image/png" });
+    }));
+    files.forEach(f => state.aiFiles.add(f));
+    const idx = addLocalFiles(files);
+    if (kind === "scenes") {
+      // 장면 순서대로 새 이미지 연결
+      sceneRows.forEach((d, k) => { if (idx[k] != null && idx[k] >= 0) d.querySelector(".img").innerHTML = imageOptions(idx[k]); });
+    }
+    msg("genMsg", `${files.length}장을 추가했습니다` + (result.requested > files.length ? ` (요청 ${result.requested}장 중 일부 실패)` : "") +
+      (kind === "scenes" ? " · 장면마다 새 이미지로 연결했어요." : " · 대본 표에서 장면별로 골라 쓰세요."), "ok");
+  } catch (e) {
+    msg("genMsg", e.message);
+    if (/로그인|설치/.test(e.message)) loadGen(true);
+  } finally {
+    gen.busy = false; $("btnGen").textContent = "✨ 이미지 만들기"; updateGenButtons();
+    setTimeout(() => { if (!gen.busy) $("genBarWrap").style.display = "none"; }, 1500);
+  }
+}
+$("btnGen").onclick = () => runGen($("genKind").value);
+$("btnSceneGen").onclick = () => {
+  if (!$("scenes").children.length) return msg("scriptMsg", "장면이 없습니다.");
+  if (!confirm(`장면 ${Math.min(8, $("scenes").children.length)}개에 맞춰 ChatGPT로 이미지를 만듭니다. 몇 분 걸릴 수 있어요. 진행할까요?`)) return;
+  $("genKind").value = "scenes"; $("genKind").onchange();
+  $("genBox").scrollIntoView({ behavior: "smooth", block: "center" });
+  runGen("scenes");
+};
+loadGen();
 
 // ---- 1. 분석 ----
 $("btnScrape").onclick = async () => {
@@ -1019,6 +1181,13 @@ function checkUploadPlan() {
 }
 $("bUpload").onchange = checkUploadPlan;
 $("bIg").onchange = checkUploadPlan;
+$("bAi").onchange = () => {
+  $("bAiOpts").style.display = $("bAi").value === "none" ? "none" : "";
+  if ($("bAi").value === "none") return msg("bAiMsg", "");
+  msg("bAiMsg", !gen.ok ? "ChatGPT(Codex CLI)가 연결되지 않았습니다. '한 개 만들기' 화면 1단계에서 설정 방법을 확인하세요." :
+    $("bAi").value === "add" ? "상품마다 이미지 생성 시간(장당 30초~1분)이 더 걸리고, ChatGPT 이미지 한도를 씁니다. 상품 사진이 있으면 참고로 써서 만듭니다." :
+    "이미지가 없는 상품은 설명만으로 만들어서 실제 상품과 다를 수 있습니다. 결과를 꼭 확인하세요.", gen.ok ? "warn" : "err");
+};
 $("bTt").onchange = checkUploadPlan;
 $("bStart").onchange = checkUploadPlan;
 
@@ -1035,6 +1204,7 @@ $("bStartBtn").onclick = async () => {
       mode: $("bUpload").value, startAt: $("bStart").value ? new Date($("bStart").value).toISOString() : undefined,
       intervalHours: +$("bInterval").value, synthetic: $("bSynthetic").checked, comment: $("bComment").checked,
     },
+    aiImages: $("bAi").value === "none" ? undefined : { mode: $("bAi").value, kind: $("bAiKind").value, count: +$("bAiCount").value },
     instagram: $("bIg").checked ? { enabled: true, comment: $("igComment").checked, shareToFeed: $("igFeed").checked } : undefined,
     tiktok: $("bTt").checked ? { enabled: true, ...ttOptions() } : undefined,
   }));
