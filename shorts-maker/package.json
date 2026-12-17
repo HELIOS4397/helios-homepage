@@ -1,7 +1,7 @@
 {
   "name": "shorts-maker",
   "version": "1.0.0",
-  "description": "쇼핑 쇼츠 자동 제작 앱 (쇼츠 공장)",
+  "description": "쇼츠·롱폼 영상 자동 제작 앱 (영상 공장)",
   "main": "desktop/main.cjs",
   "scripts": {
     "start": "node server.js",
@@ -79,8 +79,8 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "쇼츠 공장",
-      "uninstallDisplayName": "쇼츠 공장",
+      "shortcutName": "영상 공장",
+      "uninstallDisplayName": "영상 공장",
       "artifactName": "ShortsFactory-Setup-${version}-win-x64.${ext}"
     },
     "mac": {
@@ -114,7 +114,7 @@
       "icon": "build/icon.png",
       "desktop": {
         "entry": {
-          "Name": "쇼츠 공장"
+          "Name": "영상 공장"
         }
       },
       "executableName": "shortsfactory"

@@ -1,4 +1,4 @@
-// 쇼핑 쇼츠 자동 제작기 - 로컬 웹 서버
+// 영상 공장 - 로컬 웹 서버
 import { DATA_DIR } from "./lib/paths.js"; // 가장 먼저: .env 읽기
 import express from "express";
 import multer from "multer";
@@ -562,7 +562,7 @@ youtube.setRedirectUri(`http://localhost:${PORT}/auth/google/callback`);
 tiktok.setRedirectUri(`http://localhost:${PORT}/auth/tiktok/callback`);
 coupang.startScheduler();
 app.listen(PORT, () => {
-  console.log(`\n🎬 쇼핑 쇼츠 자동 제작기 실행 중 → http://localhost:${PORT}`);
+  console.log(`\n🎬 영상 공장 실행 중 → http://localhost:${PORT}`);
   console.log(`   AI 대본: ${hasClaudeCredentials() ? "Claude 연결됨" : "API 키 없음 → 템플릿 대본 사용"}`);
   if (!existsSync(join(FONTS_DIR, "NotoSansKR-900.ttf"))) console.log("   ⚠ 폰트 없음: npm run fonts 실행");
 });

@@ -1,4 +1,4 @@
-// 쇼츠 공장 데스크톱 앱 (Electron)
+// 영상 공장 데스크톱 앱 (Electron)
 // 앱 안에서 기존 로컬 서버(server.js)를 그대로 띄우고, 그 화면을 창으로 보여 줍니다.
 const { app, BrowserWindow, Menu, shell, dialog } = require("electron");
 const { execFileSync } = require("node:child_process");
@@ -16,7 +16,9 @@ app.commandLine.appendSwitch("lang", "ko-KR"); // 파일 선택·날짜 입력 �
 
 // ---------- 폴더 · 도구 위치 ----------
 const DATA_DIR = app.getPath("userData");                       // 작업 파일, 연결 정보, 설정
-const OUTPUT_DIR = path.join(app.getPath("videos"), "쇼츠 공장"); // 완성 영상 (찾기 쉬운 곳)
+// 완성 영상 (찾기 쉬운 곳). 예전 이름 폴더가 이미 있으면 그대로 써서 기존 영상이 흩어지지 않게 함
+const OLD_OUTPUT = path.join(app.getPath("videos"), "쇼츠 공장");
+const OUTPUT_DIR = fs.existsSync(OLD_OUTPUT) ? OLD_OUTPUT : path.join(app.getPath("videos"), "영상 공장");
 const unpacked = (p) => p && p.replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
 
 function setupEnv() {
@@ -42,7 +44,7 @@ function setupEnv() {
   const envFile = path.join(DATA_DIR, ".env");
   if (!fs.existsSync(envFile)) {
     fs.writeFileSync(envFile, [
-      "# 쇼츠 공장 설정 파일 — 줄 앞의 # 을 지우고 값을 넣은 뒤 앱을 다시 시작하세요.",
+      "# 영상 공장 설정 파일 — 줄 앞의 # 을 지우고 값을 넣은 뒤 앱을 다시 시작하세요.",
       "",
       "# AI 대본 (Claude API 키). 없으면 템플릿 대본으로 만듭니다.",
       "# ANTHROPIC_API_KEY=sk-ant-...",
@@ -88,7 +90,7 @@ function openExternal(u) { if (/^https?:/i.test(u)) shell.openExternal(u); }
 function createWindow() {
   win = new BrowserWindow({
     width: 1440, height: 920, minWidth: 980, minHeight: 640,
-    title: "쇼츠 공장", backgroundColor: "#121121", show: false,
+    title: "영상 공장", backgroundColor: "#121121", show: false,
     icon: path.join(APP_ROOT, "build", "icon.png"),
     webPreferences: { contextIsolation: true, sandbox: true },
   });
@@ -151,7 +153,7 @@ app.whenReady().then(async () => {
   if (!(await portFree(PORT))) {
     // 이미 다른 곳(예: npm start)에서 같은 서버가 켜져 있으면 그것을 씀
     if (!(await waitForServer(1500))) {
-      dialog.showErrorBox("쇼츠 공장", `포트 ${PORT}을(를) 다른 프로그램이 쓰고 있어 시작할 수 없습니다.\n그 프로그램을 닫고 다시 실행해 주세요.`);
+      dialog.showErrorBox("영상 공장", `포트 ${PORT}을(를) 다른 프로그램이 쓰고 있어 시작할 수 없습니다.\n그 프로그램을 닫고 다시 실행해 주세요.`);
       return app.quit();
     }
   } else {
@@ -159,7 +161,7 @@ app.whenReady().then(async () => {
       await import(pathToFileURL(path.join(APP_ROOT, "server.js")).href);
     } catch (e) {
       console.error("서버 시작 실패", e);
-      dialog.showErrorBox("쇼츠 공장", "서버를 시작하지 못했습니다:\n" + (e?.message || e));
+      dialog.showErrorBox("영상 공장", "서버를 시작하지 못했습니다:\n" + (e?.message || e));
       return app.quit();
     }
     if (!(await waitForServer())) console.warn("서버 응답 대기 시간 초과");

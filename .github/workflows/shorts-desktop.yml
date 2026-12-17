@@ -1,7 +1,7 @@
-# 쇼츠 공장 데스크톱 앱 빌드 (Windows · macOS · Linux)
+# 영상 공장 데스크톱 앱 빌드 (Windows · macOS · Linux)
 # - shorts-maker/ 가 바뀌면 빌드 → Actions 실행 화면 아래 "Artifacts"에서 내려받기
 # - shorts-v1.0.0 같은 태그를 올리면 GitHub Releases에 설치 파일을 올림 (누구나 내려받기)
-name: 쇼츠 공장 데스크톱 앱
+name: 영상 공장 데스크톱 앱
 
 on:
   push:
@@ -67,5 +67,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" files/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "쇼츠 공장 ${GITHUB_REF_NAME#shorts-v}" \
+            --title "영상 공장 ${GITHUB_REF_NAME#shorts-v}" \
             --notes "쇼핑 쇼츠 자동 제작 앱 설치 파일입니다. Windows: ShortsFactory-Setup-*.exe · Mac(Apple Silicon): *.dmg · Linux: *.AppImage"
