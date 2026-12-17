@@ -157,12 +157,15 @@ ${refText ? `최근 이 주제에서 잘 된 영상들:\n${refText}\n\n이 영�
 - 확실하지 않은 수치·통계·인명·날짜를 지어내지 마세요. 건강·금융·법률은 일반적인 정보로만, 단정하지 마세요.
 - visual은 그 장면을 보여 줄 그림 설명(영어, 글자·로고 없이).`;
   const client = new Anthropic();
-  const r = await client.messages.parse({
+  // 롱폼은 출력이 길어서 스트리밍으로 받음 (스트리밍이 아니면 10분 넘는 요청으로 보고 SDK가 거절함)
+  const stream = client.messages.stream({
     model: process.env.CLAUDE_MODEL || "claude-opus-5-5",
-    max_tokens: long ? 24000 : 8000,
+    max_tokens: long ? 32000 : 8000,
     output_config: { effort: "medium", format: zodOutputFormat(TopicPlan) },
     messages: [{ role: "user", content: prompt }],
   });
+  const r = await stream.finalMessage();
+  if (r.stop_reason === "max_tokens") throw new Error("대본이 너무 길어 중간에 끊겼습니다. 길이를 줄여 보세요");
   if (r.stop_reason === "refusal") throw new Error("모델이 이 주제를 거절했습니다");
   if (!r.parsed_output) throw new Error("대본을 읽지 못했습니다");
   return r.parsed_output;
