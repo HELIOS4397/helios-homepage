@@ -1,0 +1,1833 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>영상 공장</title>
+<style>
+  :root {
+    --bg: #f4f1ea; --ink: #16140f; --muted: #6d675c; --line: #d9d3c6;
+    --card: #fffdf8; --accent: #e8312e; --accent2: #ffe500; --ok: #1d7a4a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.55 "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; }
+  header { display: flex; align-items: baseline; gap: 16px; padding: 22px 32px 14px;
+    border-bottom: 2px solid var(--ink); }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; white-space: nowrap; }
+  header h1 b { background: var(--accent2); padding: 0 6px; }
+  header .st { margin-left: auto; font-size: 13px; color: var(--muted); }
+  .pill { display: inline-block; padding: 2px 9px; border: 1px solid var(--line); border-radius: 99px; margin-left: 6px; background: var(--card); }
+  .pill.on { border-color: var(--ok); color: var(--ok); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; padding: 26px 32px 60px; max-width: 1320px; margin: 0 auto; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  section.step { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; margin-bottom: 22px; }
+  .step h2 { margin: 0 0 4px; font-size: 17px; display: flex; align-items: center; gap: 10px; }
+  .step h2 .n { width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 13px; }
+  .step p.hint { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 5px; }
+  input[type=text], input[type=url], input[type=password], textarea, select {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font: inherit; color: inherit; }
+  textarea { resize: vertical; min-height: 70px; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--ink); outline-offset: -1px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .inline { display: flex; gap: 8px; }
+  .inline input { flex: 1; }
+  button { font: inherit; font-weight: 700; border: 2px solid var(--ink); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
+  button.ghost { background: transparent; color: var(--ink); }
+  button.big { width: 100%; padding: 15px; font-size: 16px; background: var(--accent); border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: progress; }
+  .imgs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .imgs figure { margin: 0; position: relative; width: 88px; height: 88px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: #eee; }
+  .imgs img { width: 100%; height: 100%; object-fit: cover; }
+  .imgs figure span { position: absolute; left: 4px; top: 4px; background: var(--ink); color: #fff; font-size: 11px; padding: 0 5px; border-radius: 4px; }
+  .imgs figure button { position: absolute; right: 3px; top: 3px; padding: 0 6px; font-size: 12px; border-radius: 5px; border: 0; background: rgba(0,0,0,.6); }
+  .scene { display: grid; grid-template-columns: 34px 1fr 1fr 70px 30px; gap: 8px; align-items: start; padding: 10px 0; border-top: 1px dashed var(--line); }
+  .scene .idx { font-weight: 800; padding-top: 9px; }
+  .scene textarea { min-height: 62px; font-size: 14px; }
+  .scene input { font-size: 14px; }
+  .scene .x { padding: 6px; background: transparent; border: 0; color: var(--muted); font-size: 18px; }
+  .scene-head { display: grid; grid-template-columns: 34px 1fr 1fr 70px 30px; gap: 8px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .msg { font-size: 13px; margin-top: 10px; padding: 9px 12px; border-radius: 8px; display: none; }
+  .msg.show { display: block; }
+  .msg.err { background: #fde8e7; color: #8f1d1b; }
+  .msg.warn { background: #fff6cc; color: #6b5800; }
+  .msg.ok { background: #e2f3e9; color: #155c37; }
+  aside .sticky { position: sticky; top: 20px; }
+  .phone { width: 100%; aspect-ratio: 9/16; background: #111; border-radius: 26px; border: 8px solid var(--ink); overflow: hidden; position: relative; display: grid; place-items: center; color: #888; font-size: 13px; text-align: center; }
+  .phone video { width: 100%; height: 100%; object-fit: cover; }
+  .bar { height: 10px; background: #e6e1d6; border-radius: 99px; overflow: hidden; margin-top: 14px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+  .progress-msg { font-size: 13px; color: var(--muted); margin-top: 6px; min-height: 20px; }
+  .meta { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 14px; }
+  .meta pre { white-space: pre-wrap; font-family: inherit; font-size: 13px; margin: 6px 0 10px; max-height: 220px; overflow: auto; }
+  .lib { margin-top: 18px; }
+  .lib a { display: block; font-size: 13px; color: var(--ink); padding: 6px 0; border-top: 1px solid var(--line); text-decoration: none; }
+  .lib a:hover { text-decoration: underline; }
+  .yt-box { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .yt-box .dot { width: 10px; height: 10px; border-radius: 50%; background: #bbb; flex: none; }
+  .yt-box .dot.on { background: var(--ok); }
+  .yt-box .who { flex: 1; font-size: 14px; }
+  .checks label { display: flex; align-items: center; gap: 8px; font-weight: 500; margin: 8px 0; }
+  .checks input { width: 17px; height: 17px; accent-color: var(--accent); }
+  .yt-link { color: var(--accent); font-weight: 700; }
+  .guide { font-size: 13px; color: var(--muted); background: #faf7f0; border: 1px dashed var(--line); border-radius: 10px; padding: 12px 16px; margin-top: 12px; }
+  .guide ol { margin: 6px 0 0; padding-left: 20px; }
+  .guide code { background: #efe9dc; padding: 0 4px; border-radius: 4px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 2px solid var(--ink); }
+  .tabs button { background: transparent; color: var(--muted); border: 0; border-radius: 8px 8px 0 0; padding: 8px 14px; }
+  .tabs button.on { background: var(--ink); color: #fff; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .card { border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; background: #fff; cursor: pointer; font-size: 13px; position: relative; }
+  .card:hover { border-color: var(--ink); }
+  .card.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+  .card h4 { margin: 0 0 4px; font-size: 15px; }
+  .card .f { color: var(--muted); margin-top: 6px; }
+  .card .f b { color: var(--ink); }
+  .card .del { position: absolute; right: 6px; top: 6px; padding: 0 7px; font-size: 12px; background: transparent; color: var(--muted); border: 0; }
+  .vids { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+  .vid { border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; font-size: 12px; cursor: pointer; }
+  .vid.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+  .vid img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; background: #ddd; }
+  .vid .t { padding: 6px 8px 0; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .vid .s { padding: 3px 8px 8px; color: var(--muted); }
+  .vid .s b { color: var(--accent); }
+  .detail { margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 14px 16px; font-size: 13px; }
+  .detail table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+  .detail td { border-top: 1px solid var(--line); padding: 5px 6px; vertical-align: top; }
+  .detail td:first-child { width: 26px; font-weight: 800; }
+  .detail td.sec { width: 46px; color: var(--muted); text-align: right; }
+  .detail .refs a { color: var(--ink); margin-right: 10px; }
+  .modes { display: flex; gap: 4px; margin-left: 18px; background: #e6e1d6; padding: 3px; border-radius: 10px; }
+  .modes button { background: transparent; color: var(--muted); border: 0; padding: 6px 14px; font-size: 14px; }
+  #miniOffice { position: fixed; right: 16px; bottom: 16px; width: 380px; z-index: 50; background: #17151f; border: 3px solid #1d1b26; border-radius: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  #miniOffice .moHead { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; background: #24212f; color: #ece9f6; font-size: 12.5px; font-weight: 700; }
+  #miniOffice .moHead span { flex: 1; }
+  #miniOffice .moHead button { background: #f4f1ff; color: #1d1b26; border: 0; border-radius: 2px; padding: 0 8px; font-size: 13px; line-height: 20px; }
+  #miniOffice iframe { display: block; width: 100%; height: 240px; border: 0; }
+  #miniOffice.closed iframe { display: none; }
+  #miniOffice.closed { width: 210px; }
+  @media (max-width: 700px) { #miniOffice { width: calc(100vw - 32px); } }
+  .modes button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  table.grid { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+  table.grid th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 2px solid var(--ink); }
+  table.grid td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.grid .w { color: #8a6d00; font-size: 12px; }
+  table.grid .e { color: #8f1d1b; font-size: 12px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: #e6e1d6; white-space: nowrap; }
+  .badge.done { background: #e2f3e9; color: #155c37; } .badge.error { background: #fde8e7; color: #8f1d1b; }
+  .badge.run { background: var(--accent2); }
+  .mini { height: 5px; background: #e6e1d6; border-radius: 99px; overflow: hidden; margin-top: 5px; min-width: 70px; }
+  .mini i { display: block; height: 100%; background: var(--accent); }
+  .cols { font-size: 12.5px; color: var(--muted); columns: 2; column-gap: 24px; margin: 10px 0 4px; }
+  .cols div { break-inside: avoid; margin-bottom: 3px; } .cols b { color: var(--ink); }
+  .gen { margin-top: 14px; border: 1px dashed #cdbf9f; border-radius: 12px; padding: 12px 14px; background: #fffdf7; }
+  .gen .head { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  .gen .head .pill { margin-left: auto; font-size: 12px; }
+  .gen .note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .gen details { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  .gen details ol { padding-left: 18px; margin: 6px 0; }
+  .gen code { background: #efe9dc; padding: 0 4px; border-radius: 4px; }
+  .imgs figure.ai::after { content: "AI"; position: absolute; left: 4px; bottom: 4px; background: #6b3fd4; color: #fff; font-size: 10px; font-weight: 800; padding: 0 5px; border-radius: 4px; }
+  .plats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 1100px) { .plats { grid-template-columns: 1fr; } }
+  .plat select { width: 100%; }
+  .plat { border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 14px 16px; }
+  .plat h3 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .plat h3 .logo { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 800; }
+  .plat .stat { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 8px 10px; background: #faf7f0; border-radius: 8px; }
+  .plat .stat .dot { width: 9px; height: 9px; border-radius: 50%; background: #bbb; flex: none; }
+  .plat .stat .dot.on { background: var(--ok); }
+  .plat .stat span.w { flex: 1; }
+  .plat .stat button { padding: 4px 10px; font-size: 12px; }
+  .plat details { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  .plat details ol { padding-left: 18px; margin: 6px 0; }
+  .plat details code { background: #efe9dc; padding: 0 4px; border-radius: 4px; word-break: break-all; }
+  .cp-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cp-cats label { margin: 0; font-weight: 500; font-size: 13px; border: 1px solid var(--line); border-radius: 99px; padding: 3px 10px; background: #fff; cursor: pointer; }
+  .cp-cats label:has(input:checked) { border-color: var(--ink); background: var(--accent2); }
+  .cp-cats input { display: none; }
+  #cpDot { width: 10px; height: 10px; border-radius: 50%; background: #bbb; flex: none; display: inline-block; }
+  #cpDot.on { background: var(--ok); }
+  .cp-meter { display: flex; align-items: center; gap: 10px; font-size: 13px; margin: 14px 0 4px; }
+  .cp-meter .bar { flex: 1; margin: 0; }
+  table.cp td img { width: 46px; height: 46px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+  table.cp tr.on td { background: #fff9d6; }
+  table.cp .up { color: var(--accent); font-weight: 700; }
+  table.cp .score { font-weight: 800; font-size: 15px; }
+  .plan { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 13px; background: #fff; }
+  .plan b.h { background: var(--accent2); padding: 0 4px; }
+  .tp-rec { background: #fff9d6; border: 2px solid var(--ink); border-radius: 12px; padding: 12px 16px; font-size: 13px; line-height: 1.7; }
+  .tp-rec .big { font-size: 17px; margin-bottom: 4px; }
+  .tp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 1100px) { .tp-cols { grid-template-columns: 1fr; } }
+  .tp-cols h3 { margin: 6px 0; font-size: 15px; }
+  .tp-vid { display: grid; grid-template-columns: 96px 1fr; gap: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; cursor: pointer; background: #fff; font-size: 13px; }
+  .tp-vid.on { border: 2px solid var(--ink); background: #fff9d6; }
+  .tp-vid img, .tp-vid .noimg { width: 96px; height: 54px; object-fit: cover; border-radius: 6px; background: #e6e1d6; display: grid; place-items: center; color: var(--muted); font-size: 12px; }
+  .tp-vid .m, #tpScenes .m, .tp-plan .m { color: var(--muted); font-size: 12px; }
+  .tp-vid .v { color: var(--ink); } .tp-vid .hot { color: var(--accent); font-weight: 700; }
+  .tp-format { display: flex; gap: 10px; margin: 6px 0 4px; }
+  .tp-format label { flex: 1; margin: 0; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; background: #fff; font-weight: 500; }
+  .tp-format label:has(input:checked) { border: 2px solid var(--ink); background: var(--accent2); }
+  .tp-format span { color: var(--muted); font-size: 12px; margin-left: 4px; }
+  .tp-plan { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 13px; line-height: 1.7; }
+  .tp-ch { font-weight: 800; font-size: 13px; margin: 12px 0 4px; padding: 2px 8px; background: var(--ink); color: #fff; display: inline-block; border-radius: 6px; }
+  .tp-scene { display: grid; grid-template-columns: 26px 1fr 170px; gap: 6px; align-items: start; margin-bottom: 6px; }
+  .tp-scene .no { font-size: 12px; color: var(--muted); padding-top: 10px; text-align: right; }
+  .tp-scene textarea { font-size: 13px; padding: 7px 9px; }
+  .tp-scene input { font-size: 13px; padding: 7px 9px !important; }
+  .phone.land { aspect-ratio: 16/9; border-radius: 12px; }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--accent2); font-weight: 700; margin-left: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎬 영상 <b>공장</b></h1>
+  <span style="color:var(--muted);font-size:13px">주제·상품 → AI 기획·대본 → 음성·자막 → 쇼츠 · 롱폼 영상</span>
+  <div class="modes"><button class="on" data-mode="singleMode">한 개 만들기</button><button data-mode="topicMode">🎯 주제 영상</button><button data-mode="batchMode">CSV 일괄 제작</button><button data-mode="coupangMode">🛒 쿠팡 자동화</button><button data-mode="officeMode">🏢 AI 오피스</button></div>
+  <div class="st" id="sysStatus">상태 확인 중…</div>
+</header>
+
+<main id="singleMode">
+<div>
+  <!-- STEP 1 -->
+  <section class="step">
+    <h2><span class="n">1</span>상품 정보</h2>
+    <p class="hint">상품 페이지 URL을 넣고 [분석]을 누르면 상품명·가격·이미지를 자동으로 가져옵니다. 쇼핑몰이 막으면 직접 입력하세요.</p>
+    <label>상품 페이지 URL</label>
+    <div class="inline">
+      <input type="url" id="url" placeholder="https://..." />
+      <button class="ghost" id="btnScrape">분석</button>
+    </div>
+    <div class="row">
+      <div><label>상품명 *</label><input type="text" id="name" placeholder="예) 무선 진공 텀블러 블렌더" /></div>
+      <div><label>가격</label><input type="text" id="price" placeholder="예) 29,900원" /></div>
+    </div>
+    <label>핵심 특징 / 셀링포인트 (줄바꿈으로 구분)</label>
+    <textarea id="features" placeholder="USB-C 충전으로 어디서나&#10;30초면 스무디 완성&#10;세척은 물만 넣고 10초"></textarea>
+    <div class="row">
+      <div><label>타깃 고객</label><input type="text" id="target" placeholder="예) 바쁜 직장인, 다이어터" /></div>
+      <div><label>제휴/구매 링크 (쿠팡 파트너스 등)</label><input type="url" id="aff" placeholder="https://link.coupang.com/..." /></div>
+    </div>
+    <label>상세 설명 (선택)</label>
+    <textarea id="desc" placeholder="상세페이지 문구를 붙여넣으면 대본 품질이 좋아집니다"></textarea>
+
+    <label>상품 이미지 (최소 1장, 3~6장 권장)</label>
+    <input type="file" id="files" accept="image/*" multiple />
+    <div class="imgs" id="imgs"></div>
+
+    <div class="gen" id="genBox">
+      <div class="head"><b>🎨 ChatGPT로 이미지 만들기</b><span class="pill" id="genPill">확인 중…</span></div>
+      <div class="note" id="genStatus"></div>
+      <div class="row3">
+        <div><label>종류</label><select id="genKind">
+          <option value="lifestyle">사용 장면</option>
+          <option value="hero">제품 단독 컷</option>
+          <option value="detail">디테일 클로즈업</option>
+          <option value="problem">문제 상황 (훅용)</option>
+          <option value="scenes">대본 장면별 1장씩</option>
+          <option value="custom">직접 입력</option>
+        </select></div>
+        <div><label>장 수</label><select id="genCount"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
+        <div><label>참고 이미지</label><select id="genRef">
+          <option value="first">상품 사진 1장 (추천)</option>
+          <option value="all">상품 사진 최대 3장</option>
+          <option value="none">참고 안 함</option>
+        </select></div>
+      </div>
+      <textarea id="genCustom" style="display:none;min-height:60px" placeholder="예) 캠핑장에서 아침 햇살 아래 이 의자에 앉아 커피 마시는 모습"></textarea>
+      <div class="inline" style="margin-top:10px"><button class="ghost" id="btnGen" disabled>✨ 이미지 만들기</button>
+        <span class="note" id="genEta"></span></div>
+      <div class="bar" id="genBarWrap" style="display:none"><i id="genBar"></i></div>
+      <div class="msg" id="genMsg"></div>
+      <div class="note">만든 이미지는 위 목록에 <b>AI</b> 표시로 추가됩니다. 실제 상품과 다르게 보이면 소비자를 오인시킬 수 있으니, 상품 사진을 참고로 쓰고 결과를 꼭 확인하세요.</div>
+      <details id="genHelp"><summary>처음 설정 방법 (한 번만)</summary><ol>
+        <li>Node.js가 설치된 터미널에서 <code>npm i -g @openai/codex</code></li>
+        <li><code>codex login</code> 실행 → <b>Sign in with ChatGPT</b> 선택 → 브라우저에서 로그인</li>
+        <li>이 화면에서 [다시 확인]을 누르면 연결 상태가 표시됩니다. <button class="ghost" id="genRecheck" style="padding:2px 8px;font-size:12px">다시 확인</button></li>
+      </ol>ChatGPT 요금제의 이미지 생성 한도 안에서 쓰며, API 키나 별도 요금이 들지 않습니다. 한 장에 보통 30초~1분 걸립니다.</details>
+    </div>
+  </section>
+
+  <!-- STEP 2: 레퍼런스 -->
+  <section class="step">
+    <h2><span class="n">2</span>레퍼런스 공식 <span style="font-weight:500;color:var(--muted);font-size:13px">잘 된 쇼츠 따라 하기</span></h2>
+    <p class="hint">조회수가 크게 나온 쇼핑 쇼츠의 훅·장면 흐름·호흡·제목 공식을 골라 대본에 적용합니다. 문장은 베끼지 않고 구조만 가져옵니다.</p>
+    <div class="tabs">
+      <button class="on" data-tab="tabPreset">기본 공식</button>
+      <button data-tab="tabFind">잘 된 쇼츠 찾아서 분석</button>
+      <button data-tab="tabSaved">내 공식 <span id="savedCount"></span></button>
+    </div>
+
+    <div id="tabPreset" class="tab"><div class="cards" id="presetCards"></div></div>
+
+    <div id="tabFind" class="tab" style="display:none">
+      <div class="row3">
+        <div><label>검색어 (카테고리)</label><input type="text" id="refQuery" value="추천템" placeholder="예) 주방 꿀템, 다이소, 캠핑템" /></div>
+        <div><label>기간</label><select id="refDays"><option value="30">최근 30일</option><option value="90" selected>최근 90일</option><option value="180">최근 6개월</option><option value="365">최근 1년</option></select></div>
+        <div><label>최소 조회수</label><select id="refMin"><option value="300000">30만 이상</option><option value="1000000" selected>100만 이상</option><option value="3000000">300만 이상</option><option value="10000000">1000만 이상</option></select></div>
+      </div>
+      <div style="margin-top:10px" class="inline"><button id="btnRefSearch">🔍 유튜브에서 찾기</button>
+        <span style="font-size:12px;color:var(--muted);align-self:center">검색 1회에 유튜브 API 할당량 100이 듭니다</span></div>
+      <label>또는 알고 있는 영상 주소 붙여넣기 (여러 개 가능)</label>
+      <div class="inline"><input type="text" id="refUrls" placeholder="https://youtube.com/shorts/... https://youtu.be/..." /><button class="ghost" id="btnRefLookup">불러오기</button></div>
+      <div class="msg" id="refMsg"></div>
+      <div class="vids" id="vids"></div>
+      <div id="analyzeBox" style="display:none">
+        <label>영상을 보고 적은 메모 / 대사 (선택, 넣으면 분석이 훨씬 정확해짐)</label>
+        <textarea id="refNotes" placeholder="예) 첫 장면에 결과물 먼저 보여주고 '이거 5초 컷'이라고 말함, 가격은 마지막에 큰 자막으로..."></textarea>
+        <div style="margin-top:10px"><button id="btnAnalyze">✨ 선택한 <span id="selCount">0</span>개 영상 분석해서 공식 만들기</button></div>
+      </div>
+    </div>
+
+    <div id="tabSaved" class="tab" style="display:none"><div class="cards" id="savedCards"></div></div>
+
+    <div class="detail" id="refDetail" style="display:none"></div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="step">
+    <h2><span class="n">3</span>AI 대본</h2>
+    <p class="hint">훅 → 문제 → 해결 → 장점 → 가격 → 구매 유도 흐름으로 대본을 만듭니다. 생성 후 자유롭게 수정하세요.</p>
+    <div class="row3">
+      <div><label>말투</label>
+        <select id="tone">
+          <option value="friendly">친근한 추천</option>
+          <option value="review">솔직 후기</option>
+          <option value="urgent">홈쇼핑 긴박감</option>
+          <option value="info">차분한 정보형</option>
+        </select></div>
+      <div><label>장면 수</label>
+        <select id="sceneCount"><option value="0">공식대로</option><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></div>
+      <div><label>목표 길이</label>
+        <select id="duration"><option value="20">약 20초</option><option value="30" selected>약 30초</option><option value="45">약 45초</option><option value="58">약 58초</option></select></div>
+    </div>
+    <div style="margin-top:14px"><button id="btnScript">✨ AI 대본 생성</button></div>
+    <div class="msg" id="scriptMsg"></div>
+
+    <div id="scriptBox" style="display:none;margin-top:16px">
+      <label>상단 훅 문구 (영상 내내 표시)</label>
+      <input type="text" id="hook" />
+      <div class="scene-head" style="margin-top:14px"><span>#</span><span>나레이션 (음성)</span><span>화면 큰 자막</span><span>이미지</span><span></span></div>
+      <div id="scenes"></div>
+      <div class="inline" style="margin-top:8px"><button class="ghost" id="btnAddScene">+ 장면 추가</button>
+        <button class="ghost" id="btnSceneGen" title="장면마다 ChatGPT로 이미지를 만들어 자동으로 연결합니다">🎨 장면별 이미지 만들기</button></div>
+
+      <label style="margin-top:18px">유튜브 제목</label>
+      <input type="text" id="ytTitle" />
+      <label>설명란</label>
+      <textarea id="ytDesc" style="min-height:110px"></textarea>
+      <label>해시태그</label>
+      <input type="text" id="ytTags" />
+    </div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="step">
+    <h2><span class="n">4</span>음성 · 영상 만들기</h2>
+    <p class="hint">무료 Edge AI 음성(한국어)으로 나레이션을 만들고, 이미지에 줌 효과·자막을 입혀 1080×1920 MP4로 렌더링합니다.</p>
+    <div class="row3">
+      <div><label>AI 목소리</label><select id="voice"></select></div>
+      <div><label>말하기 속도</label>
+        <select id="rate"><option value="+0%">보통</option><option value="+15%" selected>조금 빠르게</option><option value="+30%">빠르게</option></select></div>
+      <div><label>배경음악 (선택, mp3)</label><input type="file" id="bgm" accept="audio/*" /></div>
+    </div>
+    <div style="margin-top:18px"><button class="big" id="btnRender">🎬 쇼츠 영상 만들기</button></div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="progress-msg" id="progressMsg"></div>
+    <div class="msg" id="renderMsg"></div>
+  </section>
+
+  <!-- (아래 STEP 5 = 유튜브) -->
+  <section class="step">
+    <h2><span class="n">5</span>유튜브 업로드</h2>
+    <p class="hint">구글 계정을 한 번 연결해 두면, 완성된 쇼츠를 제목·설명·해시태그와 함께 바로 올리거나 예약 공개할 수 있습니다.</p>
+    <div class="yt-box">
+      <span class="dot" id="ytDot"></span>
+      <span class="who" id="ytWho">확인 중…</span>
+      <button class="ghost" id="btnYtConnect" style="display:none">구글 계정 연결</button>
+      <button class="ghost" id="btnYtDisconnect" style="display:none">연결 해제</button>
+    </div>
+    <div class="guide" id="ytGuide" style="display:none">
+      <b>처음 한 번만 설정이 필요합니다</b> (README의 "유튜브 업로드 설정" 참고)
+      <ol>
+        <li>Google Cloud 콘솔에서 프로젝트를 만들고 <b>YouTube Data API v3</b>를 사용 설정</li>
+        <li>OAuth 동의 화면을 만들고 내 구글 계정을 <b>테스트 사용자</b>로 추가</li>
+        <li>사용자 인증 정보 → OAuth 클라이언트 ID → 유형 <b>데스크톱 앱</b> 생성 후 JSON 다운로드</li>
+        <li>파일을 <code>shorts-maker/credentials/client_secret.json</code> 으로 저장하고 서버 재시작</li>
+      </ol>
+    </div>
+
+    <div class="row" style="margin-top:6px">
+      <div><label>공개 범위</label>
+        <select id="ytPrivacy">
+          <option value="private">비공개 (먼저 확인 후 공개)</option>
+          <option value="unlisted">일부 공개 (링크 있는 사람만)</option>
+          <option value="public">공개</option>
+        </select></div>
+      <div><label>예약 공개 (선택)</label><input type="datetime-local" id="ytPublishAt" style="width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:9px;font:inherit" /></div>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="ytSynthetic" checked /> AI 음성 등 "변경되거나 합성된 콘텐츠"로 표시</label>
+      <label><input type="checkbox" id="ytComment" checked /> 업로드 후 구매 링크 댓글 자동 작성 (고정은 스튜디오에서 직접)</label>
+      <label><input type="checkbox" id="ytAuto" /> <span>영상이 완성되면 <b>자동으로 업로드</b></span></label>
+    </div>
+    <div style="margin-top:12px"><button id="btnYtUpload" disabled>⬆ 지금 보고 있는 영상 업로드</button></div>
+    <div class="bar"><i id="ytBar"></i></div>
+    <div class="progress-msg" id="ytProgress"></div>
+    <div class="msg" id="ytMsg"></div>
+  </section>
+
+  <!-- STEP 6: 인스타 · 틱톡 -->
+  <section class="step">
+    <h2><span class="n">6</span>인스타그램 릴스 · 틱톡</h2>
+    <p class="hint">같은 영상을 인스타 릴스와 틱톡에도 올립니다. 캡션은 대본의 제목·설명·해시태그를 각 플랫폼에 맞게 바꿔서 씁니다.</p>
+    <div class="plats">
+      <div class="plat">
+        <h3><span class="logo" style="background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af)">IG</span>인스타그램 릴스</h3>
+        <div class="stat"><span class="dot" id="igDot"></span><span class="w" id="igWho">확인 중…</span><button class="ghost" id="igDisconnect" style="display:none">연결 해제</button></div>
+        <div id="igSetup" style="display:none">
+          <label>액세스 토큰 *</label><input type="password" id="igToken" placeholder="Graph API 탐색기에서 만든 토큰" autocomplete="off" />
+          <div class="row">
+            <div><label>앱 ID (선택)</label><input type="text" id="igAppId" /></div>
+            <div><label>앱 시크릿 (선택)</label><input type="password" id="igAppSecret" autocomplete="off" /></div>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">앱 ID·시크릿을 넣으면 만료 없는 토큰으로 바꿔 저장합니다 (안 넣으면 약 1~2시간 후 만료).</div>
+          <div style="margin-top:8px"><button id="igConnect">연결</button></div>
+          <details><summary>토큰 만드는 법</summary><ol>
+            <li>인스타 계정을 <b>프로페셔널(비즈니스/크리에이터)</b>로 바꾸고 <b>페이스북 페이지</b>에 연결</li>
+            <li><a href="https://developers.facebook.com/apps" target="_blank">Meta 개발자</a>에서 앱 만들기 (유형: 비즈니스) → "Instagram" 제품 추가 (Facebook 로그인 방식)</li>
+            <li><a href="https://developers.facebook.com/tools/explorer/" target="_blank">Graph API 탐색기</a>에서 내 앱 선택 → 권한 <code>instagram_basic</code> <code>instagram_content_publish</code> <code>pages_show_list</code> <code>pages_read_engagement</code> (댓글까지 쓰려면 <code>instagram_manage_comments</code>) 추가 → "Generate Access Token"</li>
+            <li>만든 토큰과 앱 설정 → 기본 설정의 앱 ID·시크릿을 위에 붙여넣기</li>
+          </ol></details>
+        </div>
+        <div id="igOpts" style="display:none">
+          <div id="igAccWrap" style="display:none"><label>올릴 계정</label><select id="igAcc"></select></div>
+          <div class="checks">
+            <label><input type="checkbox" id="igFeed" checked /> 피드에도 표시</label>
+            <label><input type="checkbox" id="igComment" checked /> 구매 링크 댓글 작성 (캡션 링크는 클릭이 안 돼서)</label>
+            <label><input type="checkbox" id="igAuto" /> <span>영상이 완성되면 <b>자동으로 업로드</b></span></label>
+          </div>
+          <button id="igUpload" disabled>⬆ 인스타에 올리기</button>
+        </div>
+        <div class="bar"><i id="igBar"></i></div>
+        <div class="progress-msg" id="igProgress"></div>
+        <div class="msg" id="igMsg"></div>
+      </div>
+
+      <div class="plat">
+        <h3><span class="logo" style="background:#111">TT</span>틱톡</h3>
+        <div class="stat"><span class="dot" id="ttDot"></span><span class="w" id="ttWho">확인 중…</span>
+          <button class="ghost" id="ttConnect" style="display:none">틱톡 계정 연결</button>
+          <button class="ghost" id="ttDisconnect" style="display:none">연결 해제</button></div>
+        <div id="ttSetup" style="display:none">
+          <div class="row">
+            <div><label>Client key *</label><input type="text" id="ttKey" autocomplete="off" /></div>
+            <div><label>Client secret *</label><input type="password" id="ttSecret" autocomplete="off" /></div>
+          </div>
+          <div style="margin-top:8px"><button id="ttSave">저장</button></div>
+          <details open><summary>틱톡 앱 만드는 법</summary><ol>
+            <li><a href="https://developers.tiktok.com/apps" target="_blank">TikTok for Developers</a>에서 앱 만들기</li>
+            <li>제품 <b>Login Kit</b>(플랫폼: <b>Desktop</b>)과 <b>Content Posting API</b> 추가, 스코프 <code>user.info.basic</code> <code>video.publish</code> <code>video.upload</code></li>
+            <li>Redirect URI에 <code id="ttRedirect"></code> 를 그대로 등록</li>
+            <li>Client key·secret을 위에 입력. 심사 전에는 Sandbox에 내 계정을 테스트 사용자로 추가해야 할 수 있습니다</li>
+          </ol></details>
+        </div>
+        <div id="ttOpts" style="display:none">
+          <div class="row">
+            <div><label>올리는 방식</label>
+              <select id="ttMode">
+                <option value="inbox">초안으로 보내기 (앱에서 마무리, 권장)</option>
+                <option value="direct">바로 게시</option>
+              </select></div>
+            <div id="ttPrivWrap" style="display:none"><label>공개 범위</label><select id="ttPrivacy"></select></div>
+          </div>
+          <div class="checks">
+            <label><input type="checkbox" id="ttAigc" checked /> AI 생성 콘텐츠로 표시</label>
+            <label><input type="checkbox" id="ttBrand" checked /> 유료 파트너십/제휴 콘텐츠로 표시 (제휴 링크가 있을 때)</label>
+            <label><input type="checkbox" id="ttAuto" /> <span>영상이 완성되면 <b>자동으로 보내기</b></span></label>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:8px" id="ttHint"></div>
+          <button id="ttUpload" disabled>⬆ 틱톡으로 보내기</button>
+        </div>
+        <div class="bar"><i id="ttBar"></i></div>
+        <div class="progress-msg" id="ttProgress"></div>
+        <div class="msg" id="ttMsg"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<aside>
+  <div class="sticky">
+    <div class="phone" id="phone">완성된 쇼츠가<br/>여기에 표시됩니다</div>
+    <div class="meta" id="meta" style="display:none">
+      <b>업로드용 문구</b>
+      <pre id="uploadText"></pre>
+      <div class="inline">
+        <button class="ghost" id="btnCopy">문구 복사</button>
+        <a id="dl" download><button>MP4 다운로드</button></a>
+      </div>
+    </div>
+    <div class="lib">
+      <b>만든 영상</b>
+      <div id="lib"></div>
+    </div>
+  </div>
+</aside>
+</main>
+
+<main id="batchMode" style="display:none">
+<div>
+  <section class="step">
+    <h2><span class="n">1</span>CSV 준비</h2>
+    <p class="hint">엑셀이나 구글 시트에서 상품을 한 줄에 하나씩 적고 CSV로 저장해 올리세요. 엑셀의 "CSV(쉼표로 분리)" 형식도 한글이 깨지지 않게 읽습니다.</p>
+    <a href="/api/batch/template.csv"><button class="ghost">⬇ CSV 양식 내려받기 (예시 3줄 포함)</button></a>
+    <div class="cols">
+      <div><b>상품명</b> 필수 (또는 상품URL)</div>
+      <div><b>가격</b> 예) 29,900원</div>
+      <div><b>특징</b> 여러 개는 | 로 구분</div>
+      <div><b>타깃</b> 예) 자취생</div>
+      <div><b>제휴링크</b> 설명란·댓글에 들어감</div>
+      <div><b>상품URL</b> 비운 칸을 자동으로 채움</div>
+      <div><b>이미지</b> 파일 이름 또는 이미지 주소, | 로 구분</div>
+      <div><b>설명</b> 상세페이지 문구 (선택)</div>
+      <div><b>말투</b> 친근 / 후기 / 홈쇼핑 / 정보</div>
+      <div><b>공식</b> 레퍼런스 공식 이름 (예: 가격 반전)</div>
+      <div><b>공개범위</b> 비공개 / 일부공개 / 공개</div>
+      <div><b>예약공개</b> 예) 2026-12-24 18:00</div>
+    </div>
+    <div class="row">
+      <div><label>CSV 파일 *</label><input type="file" id="bCsv" accept=".csv,text/csv" /></div>
+      <div><label>상품 이미지 파일들 (이미지 열에 적은 파일 이름과 맞춤)</label><input type="file" id="bImages" accept="image/*" multiple /></div>
+    </div>
+    <div class="msg" id="bMsg"></div>
+    <div id="bPreview"></div>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">2</span>공통 설정</h2>
+    <p class="hint">모든 상품에 적용됩니다. CSV에 말투·공식·공개범위를 적은 상품은 그 값이 먼저 적용됩니다.</p>
+    <div class="row3">
+      <div><label>레퍼런스 공식</label><select id="bRef"></select></div>
+      <div><label>기본 말투</label>
+        <select id="bTone"><option value="friendly">친근한 추천</option><option value="review">솔직 후기</option><option value="urgent">홈쇼핑 긴박감</option><option value="info">차분한 정보형</option></select></div>
+      <div><label>목표 길이</label>
+        <select id="bDuration"><option value="20">약 20초</option><option value="30" selected>약 30초</option><option value="45">약 45초</option></select></div>
+    </div>
+    <div class="row3">
+      <div><label>AI 목소리</label><select id="bVoice"></select></div>
+      <div><label>말하기 속도</label><select id="bRate"><option value="+0%">보통</option><option value="+15%" selected>조금 빠르게</option><option value="+30%">빠르게</option></select></div>
+      <div><label>배경음악 (선택)</label><input type="file" id="bBgm" accept="audio/*" /></div>
+    </div>
+    <div class="row">
+      <div><label>유튜브 업로드</label>
+        <select id="bUpload">
+          <option value="none">업로드 안 함 (영상만 만들기)</option>
+          <option value="row">CSV의 공개범위·예약공개 열 따르기</option>
+          <option value="private">모두 비공개로 업로드</option>
+          <option value="unlisted">모두 일부 공개로 업로드</option>
+          <option value="schedule">순서대로 예약 공개 (일정 간격)</option>
+        </select></div>
+      <div id="bSchedule" style="display:none">
+        <label>첫 공개 시각 · 간격</label>
+        <div class="inline">
+          <input type="datetime-local" id="bStart" style="flex:1;padding:9px 12px;border:1px solid var(--line);border-radius:9px;font:inherit" />
+          <select id="bInterval" style="width:120px"><option value="6">6시간마다</option><option value="12">12시간마다</option><option value="24" selected>하루마다</option><option value="48">이틀마다</option></select>
+        </div></div>
+    </div>
+    <div class="checks" id="bUpOpts" style="display:none">
+      <label><input type="checkbox" id="bSynthetic" checked /> "변경되거나 합성된 콘텐츠"로 표시</label>
+      <label><input type="checkbox" id="bComment" checked /> 제휴링크가 있으면 구매 링크 댓글 자동 작성</label>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <div><label>ChatGPT 이미지 (Codex CLI)</label>
+        <select id="bAi">
+          <option value="none">사용 안 함</option>
+          <option value="missing">이미지 없는 상품만 AI로 만들기</option>
+          <option value="add">모든 상품에 AI 연출 컷 추가</option>
+        </select></div>
+      <div id="bAiOpts" style="display:none"><label>종류 · 장 수</label>
+        <div class="inline"><select id="bAiKind"><option value="lifestyle">사용 장면</option><option value="problem">문제 상황</option><option value="hero">제품 단독</option><option value="detail">디테일</option></select>
+        <select id="bAiCount" style="width:90px"><option>1</option><option selected>2</option><option>3</option></select></div></div>
+    </div>
+    <div class="msg" id="bAiMsg"></div>
+    <div class="checks">
+      <label><input type="checkbox" id="bIg" /> 인스타그램 릴스에도 올리기</label>
+      <label><input type="checkbox" id="bTt" /> 틱톡으로도 보내기</label>
+      <div style="font-size:12px;color:var(--muted)">인스타·틱톡 세부 옵션(댓글, 초안/바로 게시, 공개 범위 등)은 '한 개 만들기' 화면 6단계의 설정을 그대로 씁니다.</div>
+    </div>
+    <div class="msg" id="bUpMsg"></div>
+    <div style="margin-top:16px"><button class="big" id="bStartBtn" disabled>🚀 일괄 제작 시작</button></div>
+  </section>
+
+  <section class="step" id="bRunSec" style="display:none">
+    <h2><span class="n">3</span>진행 현황 <span id="bRunTitle" style="font-weight:500;font-size:13px;color:var(--muted)"></span></h2>
+    <div class="bar"><i id="bBar"></i></div>
+    <div class="progress-msg" id="bSummary"></div>
+    <div class="inline" style="margin-top:6px">
+      <button class="ghost" id="bCancel">작업 취소 (진행 중인 상품까지만)</button>
+      <a id="bResult" style="display:none"><button>⬇ 결과 CSV 받기</button></a>
+    </div>
+    <div id="bRows"></div>
+  </section>
+</div>
+
+<aside>
+  <div class="sticky">
+    <div class="phone" id="bPhone">완성된 영상을 누르면<br/>여기서 재생됩니다</div>
+    <div class="lib"><b>최근 일괄 작업</b><div id="bHistory"></div></div>
+  </div>
+</aside>
+</main>
+<main id="topicMode" style="display:none">
+<div>
+  <section class="step">
+    <h2><span class="n">1</span>주제 정하기</h2>
+    <p class="hint">쇼핑이 아니어도 됩니다. 만들고 싶은 주제를 적으면, 최근 그 주제에서 조회수가 잘 나온 쇼츠와 롱폼을 함께 찾아 어느 쪽이 유리한지 알려 드립니다.</p>
+    <div class="row">
+      <div><label>주제 *</label><input type="text" id="tpTopic" placeholder="예) 미국 주식 초보, 고양이 행동 심리, 자취 요리" /></div>
+      <div><label>찾는 기간</label><select id="tpDays"><option value="30">최근 1개월</option><option value="90">최근 3개월</option><option value="180" selected>최근 6개월</option><option value="365">최근 1년</option></select></div>
+    </div>
+    <div class="inline" style="margin-top:12px">
+      <button id="tpResearch">🔎 인기 영상 찾기</button>
+      <button class="ghost" id="tpDemo">예시 데이터로 체험</button>
+      <button class="ghost" id="tpSkip">조사 건너뛰고 바로 기획</button>
+    </div>
+    <details style="margin-top:10px"><summary>참고하고 싶은 영상 주소를 직접 넣기</summary>
+      <textarea id="tpUrls" rows="3" placeholder="유튜브 영상 주소를 한 줄에 하나씩"></textarea>
+      <button class="ghost" id="tpLookup" style="margin-top:6px">불러오기</button></details>
+    <div class="msg" id="tpMsg"></div>
+  </section>
+
+  <section class="step" id="tpResSec" style="display:none">
+    <h2><span class="n">2</span>인기 영상 비교 · 형식 추천</h2>
+    <div id="tpRec" class="tp-rec"></div>
+    <p class="hint" style="margin-top:12px">참고할 영상을 눌러 고르세요 (기획할 때 제목·구성을 분석합니다). 많이 본 순서이며, "구독자의 N배"가 클수록 채널 크기보다 주제 자체의 힘으로 뜬 영상입니다.</p>
+    <div class="tp-cols">
+      <div><h3>📱 쇼츠</h3><div id="tpShorts"></div></div>
+      <div><h3>🖥 롱폼</h3><div id="tpLongs"></div></div>
+    </div>
+  </section>
+
+  <section class="step" id="tpPlanSec" style="display:none">
+    <h2><span class="n">3</span>형식 결정 · 기획</h2>
+    <div class="tp-format">
+      <label><input type="radio" name="tpFormat" value="short" checked /> <b>📱 쇼츠</b> <span>세로 · 1분 이하</span></label>
+      <label><input type="radio" name="tpFormat" value="long" /> <b>🖥 롱폼</b> <span>가로 · 3~10분</span></label>
+    </div>
+    <div class="row3">
+      <div><label>길이</label><select id="tpLength"></select></div>
+      <div><label>말투</label><select id="tpTone"><option value="friendly">친근하게</option><option value="expert">전문가처럼</option><option value="story">이야기처럼</option><option value="energetic">빠르고 신나게</option></select></div>
+      <div><label>고른 참고 영상</label><div id="tpPickedN" style="padding:10px 0;font-size:14px">0개</div></div>
+    </div>
+    <label>추가 요청 (선택)</label><input type="text" id="tpNotes" placeholder="예) 20대 사회초년생 눈높이로, 마지막에 퀴즈 하나" />
+    <div style="margin-top:12px"><button class="big" id="tpPlan">📝 기획 · 대본 만들기</button></div>
+    <div class="msg" id="tpPlanMsg"></div>
+    <div id="tpPlanOut" style="display:none">
+      <div class="tp-plan" id="tpPlanInfo"></div>
+      <label>제목</label><select id="tpTitle"></select>
+      <label>화면 위 제목 문구</label><input type="text" id="tpHook" />
+      <label>대본 (장면별로 고칠 수 있어요)</label>
+      <div id="tpScenes"></div>
+    </div>
+  </section>
+
+  <section class="step" id="tpMakeSec" style="display:none">
+    <h2><span class="n">4</span>화면 · 목소리 · 만들기</h2>
+    <div class="row">
+      <div><label>화면</label><select id="tpVisual">
+        <option value="card">글자 카드 (빠름, 항상 가능)</option>
+        <option value="ai">ChatGPT로 장면 그림 만들기</option>
+        <option value="upload">내 이미지 올리기</option></select></div>
+      <div id="tpAiWrap" style="display:none"><label>그림 장 수</label><select id="tpAiCount"><option>3</option><option selected>4</option><option>6</option><option>9</option><option>12</option></select></div>
+      <div id="tpUpWrap" style="display:none"><label>이미지 파일 (장면 순서대로 고르게 나눠 씀)</label><input type="file" id="tpImages" accept="image/*" multiple /></div>
+    </div>
+    <div class="row3">
+      <div><label>AI 목소리</label><select id="tpVoice"></select></div>
+      <div><label>말하기 속도</label><select id="tpRate"><option value="+0%">보통</option><option value="+10%" selected>조금 빠르게</option><option value="+25%">빠르게</option></select></div>
+      <div><label>배경음악 (선택)</label><input type="file" id="tpBgm" accept="audio/*" /></div>
+    </div>
+    <div class="row"><div><label>유튜브 업로드</label><select id="tpUpload"><option value="none">업로드 안 함 (영상만)</option><option value="private">비공개로 업로드</option><option value="unlisted">일부 공개로 업로드</option></select></div><div></div></div>
+    <div style="margin-top:14px"><button class="big" id="tpMake">🎬 영상 만들기</button></div>
+    <div class="bar" style="margin-top:12px"><i id="tpBar"></i></div>
+    <div class="progress-msg" id="tpProgress"></div>
+    <div class="msg" id="tpMakeMsg"></div>
+  </section>
+</div>
+<aside>
+  <div class="sticky">
+    <div class="phone" id="tpPhone">완성된 영상이<br/>여기서 재생됩니다</div>
+    <div class="lib"><b>이렇게 추천합니다</b>
+      <div style="font-size:13px;color:var(--muted);line-height:1.7;padding-top:6px">
+        · 쇼츠와 롱폼의 보통(중간값) 조회수와 하루 조회 속도를 비교<br/>· 롱폼 조회 1회는 시청 시간·광고 가치가 커서 5배로 계산 (대략적인 가정)<br/>· 구독자보다 3배 이상 조회된 영상이 많은 쪽에 가산점<br/>추천은 참고용이며, 3단계에서 원하는 형식으로 바꿀 수 있어요.
+      </div></div>
+  </div>
+</aside>
+</main>
+<main id="coupangMode" style="display:none">
+<div>
+  <section class="step">
+    <h2><span class="n">1</span>쿠팡 파트너스 연결</h2>
+    <p class="hint">쿠팡 파트너스 사이트에서 발급받은 Open API 키를 넣으면 연결됩니다. 비밀번호는 필요 없고, 키는 이 컴퓨터에만 저장됩니다.</p>
+    <div class="stat" style="display:flex;align-items:center;gap:8px"><span class="dot" id="cpDot"></span><span id="cpWho">확인 중…</span>
+      <button class="ghost" id="cpDisconnect" style="display:none;margin-left:auto">연결 해제</button></div>
+    <div id="cpSetup" style="display:none">
+      <div class="row3">
+        <div><label>Access Key *</label><input type="text" id="cpAk" autocomplete="off" /></div>
+        <div><label>Secret Key *</label><input type="password" id="cpSk" autocomplete="off" /></div>
+        <div><label>채널 ID (선택)</label><input type="text" id="cpSub" placeholder="예) shorts01" autocomplete="off" /></div>
+      </div>
+      <div class="inline" style="margin-top:8px"><button id="cpConnect">연결하기</button><button class="ghost" id="cpDemo">🎮 키 없이 체험하기 (예시 데이터)</button></div>
+      <details><summary>키 받는 법</summary><ol>
+        <li><a href="https://partners.coupang.com" target="_blank">쿠팡 파트너스</a>에 로그인 → 추가기능 → <b>Open API</b>에서 키 발급 (최종 승인된 파트너만 가능)</li>
+        <li>채널 ID는 파트너스 '채널 관리'에 등록한 이름을 쓰세요. 등록 안 된 채널 ID로 생긴 클릭은 수익에서 빠질 수 있습니다</li>
+        <li>연결 확인에 쿠팡 호출 1회를 씁니다</li>
+      </ol></details>
+    </div>
+    <div class="cp-meter"><span>최근 1시간 쿠팡 호출</span><div class="bar"><i id="cpMeter"></i></div><b id="cpMeterTxt">0/20</b></div>
+    <div style="font-size:12px;color:var(--muted)">쿠팡은 1시간에 약 30회를 넘게 부르면 계정을 하루 정지합니다(세 번이면 영구 정지). 이 앱은 <b>1시간 20회</b>에서 스스로 멈춥니다.</div>
+    <div class="msg" id="cpMsg"></div>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">2</span>급상승 상품 리서치</h2>
+    <p class="hint">고른 카테고리의 베스트 100위 순위를 기록해 두고, 지난 기록과 비교해 <b>순위가 빠르게 오른 상품 · 새로 베스트에 들어온 상품 · 골드박스 특가 · 내 링크로 주문이 는 상품</b>을 위로 올립니다. 쿠팡은 판매량을 공개하지 않아 순위 변화로 판매 증가를 추정합니다.</p>
+    <label>카테고리 (리서치 1번에 카테고리 수 + 2회 호출)</label>
+    <div class="cp-cats" id="cpCats"></div>
+    <div class="checks"><label><input type="checkbox" id="cpOrders" checked /> 내 파트너스 주문 실적도 참고 (최근 2주)</label></div>
+    <div class="inline" style="margin-top:10px">
+      <button id="cpResearch">🔎 지금 리서치</button>
+      <span id="cpResInfo" style="font-size:13px;color:var(--muted)"></span>
+    </div>
+    <div class="msg" id="cpResMsg"></div>
+    <div class="inline" style="margin-top:10px;gap:10px">
+      <label style="margin:0;font-weight:500"><input type="checkbox" id="cpHideDone" checked /> 이미 만든 상품 숨기기</label>
+      <label style="margin:0;font-weight:500"><input type="checkbox" id="cpOnlyUp" /> 오른 상품만</label>
+    </div>
+    <div id="cpList"></div>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">3</span>기획 · 제작</h2>
+    <p class="hint">고른 상품을 Claude가 기획(짧은 상품명·타깃·첫 훅·장점)하고 바로 영상으로 만듭니다. 쿠팡이 주는 상품 사진은 1장이라 ChatGPT 연출 컷 추가를 권장합니다. 설명란·댓글에는 쿠팡 파트너스 고지 문구가 자동으로 들어갑니다.</p>
+    <div id="cpPicked" style="font-size:13px;margin-bottom:8px">고른 상품 없음</div>
+    <div class="row3">
+      <div><label>목표 길이</label><select id="cpDuration"><option value="20">약 20초</option><option value="30" selected>약 30초</option><option value="45">약 45초</option></select></div>
+      <div><label>AI 목소리</label><select id="cpVoice"></select></div>
+      <div><label>ChatGPT 연출 컷</label><select id="cpAi"><option value="add">상품마다 2장 추가 (권장)</option><option value="none">사용 안 함</option></select></div>
+    </div>
+    <div class="row">
+      <div><label>유튜브 업로드</label><select id="cpUpload"><option value="none">업로드 안 함 (영상만)</option><option value="private">비공개로 업로드</option><option value="unlisted">일부 공개로 업로드</option></select></div>
+      <div class="checks" style="padding-top:22px">
+        <label><input type="checkbox" id="cpIg" /> 인스타 릴스</label>
+        <label><input type="checkbox" id="cpTt" /> 틱톡 초안</label>
+      </div>
+    </div>
+    <div class="inline" style="margin-top:12px">
+      <button class="ghost" id="cpPlanBtn" disabled>📝 기획만 먼저 보기</button>
+      <button class="big" id="cpProduce" disabled>🚀 기획하고 영상 만들기</button>
+    </div>
+    <div class="msg" id="cpPlanMsg"></div>
+    <div id="cpPlans"></div>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">4</span>완전 자동</h2>
+    <p class="hint">앱이 켜져 있는 동안 정해진 간격으로 순위를 기록하고, 매일 정한 시간에 급상승 상품을 골라 영상까지 만듭니다. 위 3단계의 설정(길이·목소리·이미지·업로드)을 그대로 씁니다.</p>
+    <div class="row3">
+      <div><label>순위 기록 간격</label><select id="cpEvery"><option value="3">3시간마다</option><option value="6" selected>6시간마다</option><option value="12">12시간마다</option><option value="24">하루 1번</option></select></div>
+      <div><label>매일 자동 제작 시각</label><input type="text" id="cpTime" value="10:00" placeholder="10:00" /></div>
+      <div><label>하루 제작 개수</label><select id="cpCount"><option>1</option><option>2</option><option selected>3</option><option>5</option><option>10</option></select></div>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="cpTrack" checked /> 순위 자동 기록 (추세 계산용, 켜 두는 것을 권장)</label>
+      <label><input type="checkbox" id="cpAuto" /> <span><b>매일 급상승 상품 자동 제작</b></span></label>
+    </div>
+    <div style="margin-top:8px"><button id="cpSaveAuto">저장</button> <span id="cpAutoInfo" style="font-size:13px;color:var(--muted);margin-left:8px"></span></div>
+    <div class="msg" id="cpAutoMsg"></div>
+  </section>
+</div>
+<aside>
+  <div class="sticky">
+    <div class="phone" id="cpPhone">상품을 누르면<br/>사진이 여기 보입니다</div>
+    <div class="lib"><b>이렇게 고릅니다</b>
+      <div style="font-size:13px;color:var(--muted);line-height:1.7;padding-top:6px">
+        · 하루(또는 몇 시간) 사이 오른 계단 수<br/>· 새로 베스트 진입 (30위 안이면 가산점 큼)<br/>· 일주일 전보다 꾸준히 상승<br/>· 골드박스 특가<br/>· 내 링크 최근 7일 주문 증가<br/>
+        처음엔 비교할 기록이 없어 현재 순위로만 보여 줍니다. 몇 시간 뒤부터 추세가 잡혀요.
+      </div></div>
+  </div>
+</aside>
+</main>
+<main id="officeMode" style="display:none;max-width:none;padding:0;grid-template-columns:1fr">
+  <iframe id="officeFrame" title="AI 오피스" style="display:block;width:100%;height:calc(100vh - 64px);border:0;background:#17151f"></iframe>
+</main>
+
+<!-- 작은 AI 오피스 창: 작업할 때 로봇들이 말풍선으로 진행 상황을 알려 줌 -->
+<div id="miniOffice">
+  <div class="moHead"><span>🏢 AI 오피스 · 실시간</span><button id="moBig" title="크게 보기">⤢</button><button id="moToggle" title="접기">–</button></div>
+  <iframe id="moFrame" title="AI 오피스 작은 창"></iframe>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { remoteImages: [], localFiles: [], aiFiles: new Set() };
+
+function msg(id, text, kind = "err") {
+  const el = $(id);
+  el.className = "msg " + (text ? "show " + kind : "");
+  el.textContent = text || "";
+}
+async function api(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+// ---- 상태 ----
+fetch("/api/status").then(r => r.json()).then(s => {
+  $("sysStatus").innerHTML =
+    `AI 대본 <span class="pill ${s.ai ? "on" : ""}">${s.ai ? "Claude 연결" : "템플릿 모드"}</span>` +
+    `한글 폰트 <span class="pill ${s.fonts ? "on" : ""}">${s.fonts ? "OK" : "없음"}</span>`;
+  $("voice").innerHTML = Object.entries(s.voices).map(([k, v]) => `<option value="${k}">${v}</option>`).join("") +
+    `<option value="none">음성 없음 (자막만)</option>`;
+});
+
+// ---- 이미지 ----
+function allImages() {
+  return [
+    ...state.localFiles.map(f => ({ kind: "local", src: URL.createObjectURL(f), ref: f })),
+    ...state.remoteImages.map(u => ({ kind: "remote", src: u, ref: u })),
+  ];
+}
+function renderImgs() {
+  const list = allImages();
+  $("imgs").innerHTML = list.map((im, i) =>
+    `<figure class="${state.aiFiles.has(im.ref) ? "ai" : ""}"><img src="${im.src}" referrerpolicy="no-referrer"/><span>${i}</span><button data-i="${i}">✕</button></figure>`).join("");
+  $("imgs").querySelectorAll("button").forEach(b => b.onclick = () => {
+    const im = list[+b.dataset.i];
+    if (im.kind === "local") state.localFiles = state.localFiles.filter(f => f !== im.ref);
+    else state.remoteImages = state.remoteImages.filter(u => u !== im.ref);
+    renderImgs(); refreshImageSelects();
+  });
+}
+// 로컬 파일을 추가해도 장면에 연결된 이미지가 바뀌지 않게 (로컬이 URL 이미지보다 앞 번호라서)
+function addLocalFiles(files) {
+  const before = allImages().map(im => im.ref);
+  const picked = [...document.querySelectorAll(".scene .img")].map(sel => before[+sel.value || 0]);
+  state.localFiles.push(...files);
+  renderImgs();
+  const after = allImages().map(im => im.ref);
+  document.querySelectorAll(".scene .img").forEach((sel, k) => {
+    const idx = Math.max(0, after.indexOf(picked[k]));
+    sel.innerHTML = imageOptions(idx);
+  });
+  return files.map(f => after.indexOf(f));
+}
+$("files").onchange = (e) => { addLocalFiles([...e.target.files]); e.target.value = ""; };
+
+// ---- ChatGPT 이미지 생성 (Codex CLI) ----
+const gen = { ok: false, busy: false };
+async function loadGen(fresh) {
+  $("genPill").textContent = "확인 중…"; $("genPill").className = "pill";
+  try {
+    const s = await (await fetch("/api/imagegen/status" + (fresh ? "?fresh=1" : ""))).json();
+    gen.ok = s.installed && s.loggedIn;
+    $("genPill").textContent = gen.ok ? "연결됨" : s.installed ? "로그인 필요" : "설치 필요";
+    $("genPill").className = "pill" + (gen.ok ? " on" : "");
+    $("genStatus").textContent = s.message || "";
+    $("genHelp").open = !gen.ok;
+  } catch { gen.ok = false; $("genPill").textContent = "확인 실패"; }
+  updateGenButtons();
+}
+function updateGenButtons() {
+  $("btnGen").disabled = !gen.ok || gen.busy;
+  $("btnSceneGen").disabled = !gen.ok || gen.busy;
+  const n = $("genKind").value === "scenes" ? $("scenes").children.length || 0 : +$("genCount").value;
+  $("genEta").textContent = gen.busy ? "" : n ? `예상 ${Math.ceil(n / 2)}~${n + 1}분` : "";
+}
+$("genKind").onchange = () => {
+  $("genCustom").style.display = $("genKind").value === "custom" ? "" : "none";
+  $("genCount").disabled = $("genKind").value === "scenes";
+  updateGenButtons();
+};
+$("genCount").onchange = updateGenButtons;
+$("genRecheck").onclick = (e) => { e.preventDefault(); loadGen(true); };
+
+async function runGen(kind) {
+  if (gen.busy) return;
+  const fd = new FormData();
+  const refMode = $("genRef").value;
+  const imgs = allImages().filter(im => !state.aiFiles.has(im.ref)); // AI 이미지는 참고로 쓰지 않음
+  const refs = refMode === "none" || kind === "problem" ? [] : imgs.slice(0, refMode === "all" ? 3 : 1);
+  refs.filter(im => im.kind === "local").forEach(im => fd.append("refs", im.ref));
+  fd.append("refUrls", JSON.stringify(refs.filter(im => im.kind === "remote").map(im => im.ref)));
+  const sceneRows = [...$("scenes").children];
+  const scenes = sceneRows.map(d => ({ narration: d.querySelector(".nar").value.trim(), caption: d.querySelector(".cap").value.trim() }));
+  const p = product();
+  fd.append("kind", kind);
+  fd.append("count", $("genCount").value);
+  fd.append("custom", $("genCustom").value);
+  fd.append("product", JSON.stringify({ name: p.name, features: p.features, target: p.target }));
+  fd.append("scenes", JSON.stringify(scenes));
+  if (!p.name && kind !== "custom") return msg("genMsg", "상품명을 먼저 입력해 주세요.");
+  if (refMode !== "none" && kind !== "problem" && !refs.length) msg("genMsg", "참고할 상품 사진이 없어 설명만으로 만듭니다. 실제 상품과 다르게 나올 수 있어요.", "warn");
+  else msg("genMsg", "");
+
+  gen.busy = true; updateGenButtons();
+  $("genBarWrap").style.display = ""; $("genBar").style.width = "3%";
+  $("btnGen").textContent = "만드는 중…";
+  try {
+    const r = await fetch("/api/imagegen", { method: "POST", body: fd });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    const result = await new Promise((res, rej) => {
+      const tick = async () => {
+        const s = await (await fetch("/api/jobs/" + j.jobId)).json();
+        $("genBar").style.width = (s.progress || 3) + "%";
+        $("genEta").textContent = s.message || "";
+        if (s.status === "running") return setTimeout(tick, 1500);
+        s.status === "error" ? rej(new Error(s.message)) : res(s.result);
+      };
+      tick();
+    });
+    // 받은 이미지를 업로드 파일처럼 추가
+    const files = await Promise.all(result.images.map(async (im, i) => {
+      const b = await (await fetch(im.url)).blob();
+      return new File([b], `ai-${Date.now()}-${i + 1}.png`, { type: b.type || "image/png" });
+    }));
+    files.forEach(f => state.aiFiles.add(f));
+    const idx = addLocalFiles(files);
+    if (kind === "scenes") {
+      // 장면 순서대로 새 이미지 연결
+      sceneRows.forEach((d, k) => { if (idx[k] != null && idx[k] >= 0) d.querySelector(".img").innerHTML = imageOptions(idx[k]); });
+    }
+    msg("genMsg", `${files.length}장을 추가했습니다` + (result.requested > files.length ? ` (요청 ${result.requested}장 중 일부 실패)` : "") +
+      (kind === "scenes" ? " · 장면마다 새 이미지로 연결했어요." : " · 대본 표에서 장면별로 골라 쓰세요."), "ok");
+  } catch (e) {
+    msg("genMsg", e.message);
+    if (/로그인|설치/.test(e.message)) loadGen(true);
+  } finally {
+    gen.busy = false; $("btnGen").textContent = "✨ 이미지 만들기"; updateGenButtons();
+    setTimeout(() => { if (!gen.busy) $("genBarWrap").style.display = "none"; }, 1500);
+  }
+}
+$("btnGen").onclick = () => runGen($("genKind").value);
+$("btnSceneGen").onclick = () => {
+  if (!$("scenes").children.length) return msg("scriptMsg", "장면이 없습니다.");
+  if (!confirm(`장면 ${Math.min(8, $("scenes").children.length)}개에 맞춰 ChatGPT로 이미지를 만듭니다. 몇 분 걸릴 수 있어요. 진행할까요?`)) return;
+  $("genKind").value = "scenes"; $("genKind").onchange();
+  $("genBox").scrollIntoView({ behavior: "smooth", block: "center" });
+  runGen("scenes");
+};
+loadGen();
+
+// ---- 1. 분석 ----
+$("btnScrape").onclick = async () => {
+  const url = $("url").value.trim();
+  if (!url) return;
+  $("btnScrape").disabled = true;
+  try {
+    const p = await api("/api/scrape", { url });
+    if (p.name) $("name").value = p.name;
+    if (p.price) $("price").value = p.price;
+    if (p.description) $("desc").value = p.description;
+    state.remoteImages = [...new Set([...state.remoteImages, ...p.images])];
+    renderImgs(); refreshImageSelects();
+  } catch (e) { alert("분석 실패: " + e.message + "\n직접 입력해 주세요."); }
+  $("btnScrape").disabled = false;
+};
+
+// ---- 2. 대본 ----
+function product() {
+  return {
+    name: $("name").value.trim(), price: $("price").value.trim(), features: $("features").value,
+    target: $("target").value.trim(), affiliateLink: $("aff").value.trim(), description: $("desc").value,
+    tone: $("tone").value, sceneCount: +$("sceneCount").value, duration: +$("duration").value,
+    imageCount: allImages().length, referenceId: refState.selected?.id,
+  };
+}
+function imageOptions(sel) {
+  const n = Math.max(1, allImages().length);
+  return Array.from({ length: n }, (_, i) => `<option ${i === sel ? "selected" : ""}>${i}</option>`).join("");
+}
+function sceneRow(s = { narration: "", caption: "", imageIndex: 0 }) {
+  const d = document.createElement("div");
+  d.className = "scene";
+  d.innerHTML = `<div class="idx"></div><textarea class="nar"></textarea><input type="text" class="cap"/>
+    <select class="img">${imageOptions(s.imageIndex)}</select><button class="x" title="삭제">✕</button>`;
+  d.querySelector(".nar").value = s.narration; d.querySelector(".cap").value = s.caption;
+  d.querySelector(".x").onclick = () => { d.remove(); renumber(); };
+  return d;
+}
+function renumber() { [...$("scenes").children].forEach((d, i) => d.querySelector(".idx").textContent = i + 1); }
+function refreshImageSelects() {
+  document.querySelectorAll(".scene .img").forEach(s => { const v = +s.value || 0; s.innerHTML = imageOptions(Math.min(v, allImages().length - 1)); });
+}
+function readScript() {
+  return {
+    hook: $("hook").value.trim(),
+    scenes: [...$("scenes").children].map(d => ({
+      narration: d.querySelector(".nar").value.trim(), caption: d.querySelector(".cap").value.trim(),
+      imageIndex: +d.querySelector(".img").value || 0,
+    })).filter(s => s.narration),
+    youtubeTitle: $("ytTitle").value, description: $("ytDesc").value,
+    hashtags: $("ytTags").value.split(/\s+/).filter(Boolean),
+  };
+}
+$("btnScript").onclick = async () => {
+  const p = product();
+  if (!p.name) return msg("scriptMsg", "상품명을 입력해 주세요.");
+  $("btnScript").disabled = true; $("btnScript").textContent = "대본 작성 중…"; msg("scriptMsg", "");
+  try {
+    const s = await api("/api/script", p);
+    $("scriptBox").style.display = "";
+    $("hook").value = s.hook || "";
+    $("scenes").innerHTML = ""; s.scenes.forEach(sc => $("scenes").appendChild(sceneRow(sc))); renumber();
+    $("ytTitle").value = s.youtubeTitle || ""; $("ytDesc").value = s.description || ""; $("ytTags").value = (s.hashtags || []).join(" ");
+    if (s.warning) msg("scriptMsg", s.warning, "warn");
+    else msg("scriptMsg", (s.referenceName ? `[${s.referenceName}] 공식 적용 · ` : "") + (s.source === "claude" ? "Claude가 대본을 작성했습니다. 수정 후 영상을 만들어 보세요." :
+      "템플릿 대본입니다. ANTHROPIC_API_KEY를 설정하면 AI가 상품 맞춤 대본을 씁니다."), s.source === "claude" ? "ok" : "warn");
+  } catch (e) { msg("scriptMsg", e.message); }
+  $("btnScript").disabled = false; $("btnScript").textContent = "✨ AI 대본 다시 생성";
+};
+$("btnAddScene").onclick = () => { $("scenes").appendChild(sceneRow()); renumber(); };
+
+// ---- 3. 렌더 ----
+$("btnRender").onclick = async () => {
+  const script = readScript();
+  msg("renderMsg", "");
+  if (!allImages().length) return msg("renderMsg", "상품 이미지를 1장 이상 추가해 주세요.");
+  if (!script.scenes.length) return msg("renderMsg", "먼저 대본을 생성하거나 장면을 추가해 주세요.");
+  const fd = new FormData();
+  state.localFiles.forEach(f => fd.append("images", f));
+  if ($("bgm").files[0]) fd.append("bgm", $("bgm").files[0]);
+  fd.append("payload", JSON.stringify({
+    script, product: { name: $("name").value, price: $("price").value, affiliateLink: $("aff").value.trim() },
+    imageUrls: state.remoteImages, voice: $("voice").value, rate: $("rate").value,
+    autoUpload: $("ytAuto").checked && ytState.connected ? ytOptions() : null,
+    autoInstagram: $("igAuto").checked && pState.ig.connected ? igOptions() : null,
+    autoTiktok: $("ttAuto").checked && pState.tt.connected && !pState.tt.error ? ttOptions() : null,
+  }));
+  $("btnRender").disabled = true;
+  try {
+    const r = await fetch("/api/render", { method: "POST", body: fd });
+    const { jobId, error } = await r.json();
+    if (error) throw new Error(error);
+    poll(jobId);
+  } catch (e) { msg("renderMsg", e.message); $("btnRender").disabled = false; }
+};
+async function poll(id) {
+  const j = await (await fetch("/api/jobs/" + id)).json();
+  $("bar").style.width = (j.progress || 0) + "%";
+  $("progressMsg").textContent = `${j.progress || 0}% · ${j.message || ""}`;
+  if (j.status === "running") return setTimeout(() => poll(id), 1000);
+  $("btnRender").disabled = false;
+  if (j.status === "error") return msg("renderMsg", "렌더링 실패: " + j.message);
+  state.lastRendered = j.base;
+  msg("renderMsg", `완성! 길이 ${j.duration.toFixed(1)}초` + (j.warning ? " · " + j.warning : ""), j.warning ? "warn" : "ok");
+  showVideo(j.video, uploadTextNow(), j.base, j.youtube);
+  if (j.youtube) ytDone(j.youtube);
+  if (j.instagram) igDone(j.instagram);
+  if (j.tiktok) ttDone(j.tiktok);
+  if (j.uploadError) msg("renderMsg", "자동 업로드 실패: " + j.uploadError);
+  loadLib();
+}
+function uploadTextNow() {
+  const s = readScript();
+  return `${s.youtubeTitle}\n\n${s.description}\n\n${s.hashtags.join(" ")}`;
+}
+function showVideo(src, text, base, yt, ig, tt) {
+  $("phone").innerHTML = `<video src="${src}" controls autoplay playsinline></video>`;
+  $("meta").style.display = ""; $("uploadText").textContent = text; $("dl").href = src;
+  state.current = { base, fromEditor: base === state.lastRendered, yt, ig, tt };
+  updateUploadButton(); if (typeof updatePlatButtons === "function") updatePlatButtons();
+}
+$("btnCopy").onclick = () => navigator.clipboard.writeText($("uploadText").textContent).then(() => $("btnCopy").textContent = "복사됨 ✓");
+
+async function loadLib() {
+  const items = await (await fetch("/api/library")).json();
+  $("lib").innerHTML = items.slice(0, 15).map((it, i) => `<a href="#" data-i="${i}">▶ ${it.name}${it.youtube ? ' <span class="tag">YT</span>' : ""}${it.instagram ? ' <span class="tag">IG</span>' : ""}${it.tiktok ? ' <span class="tag">TT</span>' : ""}</a>`).join("") ||
+    `<div style="font-size:13px;color:var(--muted);padding-top:6px">아직 없음</div>`;
+  $("lib").querySelectorAll("a").forEach(a => a.onclick = (e) => { e.preventDefault(); const it = items[+a.dataset.i]; showVideo(it.video, it.uploadText, it.name, it.youtube, it.instagram, it.tiktok); });
+}
+loadLib();
+
+// ---- 2. 레퍼런스 ----
+const refState = { presets: [], saved: [], selected: null, found: [], picked: new Set() };
+const fmt = (n) => n >= 1e8 ? (n / 1e8).toFixed(1) + "억" : n >= 1e4 ? Math.round(n / 1e4).toLocaleString() + "만" : (n || 0).toLocaleString();
+const escHtml = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".tab").forEach(t => t.style.display = t.id === b.dataset.tab ? "" : "none");
+});
+function cardHtml(p, deletable) {
+  return `<div class="card ${refState.selected?.id === p.id ? "sel" : ""}" data-id="${p.id}">
+    ${deletable ? `<button class="del" data-del="${p.id}" title="삭제">✕</button>` : ""}
+    <h4>${escHtml(p.name)}</h4><div>${escHtml(p.summary)}</div>
+    <div class="f"><b>훅</b> ${escHtml(p.hookFormula)}</div>
+    <div class="f"><b>장면</b> ${p.structure?.length || "-"}개 · 약 ${Math.round((p.structure || []).reduce((a, b) => a + (b.seconds || 0), 0))}초
+      ${p.references ? ` · 레퍼런스 ${p.references.length}개` : ""}</div></div>`;
+}
+function renderRefCards() {
+  $("presetCards").innerHTML = `<div class="card ${!refState.selected ? "sel" : ""}" data-id=""><h4>선택 안 함</h4><div>기본 대본 구조(문제 → 해결 → 장점 → 가격 → CTA)를 사용합니다.</div></div>` +
+    refState.presets.map(p => cardHtml(p)).join("");
+  $("savedCards").innerHTML = refState.saved.map(p => cardHtml(p, true)).join("") ||
+    `<div style="font-size:13px;color:var(--muted)">아직 없습니다. "잘 된 쇼츠 찾아서 분석" 탭에서 만들어 보세요.</div>`;
+  $("savedCount").textContent = refState.saved.length ? `(${refState.saved.length})` : "";
+  document.querySelectorAll(".card[data-id]").forEach(c => c.onclick = (e) => {
+    if (e.target.dataset.del) return;
+    selectPattern([...refState.presets, ...refState.saved].find(p => p.id === c.dataset.id) || null);
+  });
+  document.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    if (!confirm("이 공식을 삭제할까요?")) return;
+    await fetch("/api/references/" + b.dataset.del, { method: "DELETE" });
+    if (refState.selected?.id === b.dataset.del) refState.selected = null;
+    loadRefs();
+  });
+}
+function selectPattern(p) {
+  refState.selected = p;
+  renderRefCards();
+  const d = $("refDetail");
+  if (!p) { d.style.display = "none"; return; }
+  if (p.structure?.length && [...$("sceneCount").options].some(o => +o.value === p.structure.length)) $("sceneCount").value = "0";
+  d.style.display = "";
+  d.innerHTML = `<b style="font-size:15px">✔ 적용할 공식: ${escHtml(p.name)}</b>
+    <div style="margin-top:4px">${escHtml(p.summary)}</div>
+    <table>${(p.structure || []).map((b, i) => `<tr><td>${i + 1}</td><td><b>${escHtml(b.beat)}</b> · ${escHtml(b.purpose)}</td><td class="sec">${b.seconds}초</td></tr>`).join("")}</table>
+    <div><b>훅 공식</b> ${escHtml(p.hookFormula)} <span style="color:var(--muted)">예) ${escHtml((p.hookExamples || []).join(" / "))}</span></div>
+    <div><b>제목 공식</b> ${escHtml(p.titleFormula)} · <b>자막</b> ${escHtml(p.captionStyle)}</div>
+    <div><b>왜 잘 되나</b> ${escHtml(p.whyItWorks)}</div>
+    ${p.cautions ? `<div><b>주의</b> ${escHtml(p.cautions)}</div>` : ""}
+    ${p.references ? `<div class="refs" style="margin-top:6px"><b>레퍼런스</b> ${p.references.map(r => `<a href="${r.url}" target="_blank">${escHtml(r.title.slice(0, 24))} (${fmt(r.views)})</a>`).join("")}</div>` : ""}`;
+}
+async function loadRefs() {
+  const r = await (await fetch("/api/references")).json();
+  refState.presets = r.presets; refState.saved = r.saved;
+  if (refState.selected) refState.selected = [...r.presets, ...r.saved].find(p => p.id === refState.selected.id) || null;
+  renderRefCards();
+}
+function renderVids() {
+  $("vids").innerHTML = refState.found.map((v, i) => {
+    const days = Math.max(1, Math.round((Date.now() - new Date(v.publishedAt)) / 864e5));
+    return `<div class="vid ${refState.picked.has(v.id) ? "sel" : ""}" data-i="${i}">
+      <img src="${v.thumbnail}" referrerpolicy="no-referrer" loading="lazy"/>
+      <div class="t">${escHtml(v.title)}</div>
+      <div class="s"><b>${fmt(v.views)}회</b> · ${days}일 전 · ${v.duration}초<br/>좋아요 ${(v.likes / Math.max(1, v.views) * 100).toFixed(1)}% · <a href="${v.url}" target="_blank" onclick="event.stopPropagation()">보기</a></div></div>`;
+  }).join("");
+  document.querySelectorAll(".vid").forEach(el => el.onclick = () => {
+    const v = refState.found[+el.dataset.i];
+    refState.picked.has(v.id) ? refState.picked.delete(v.id) : refState.picked.add(v.id);
+    renderVids();
+  });
+  $("analyzeBox").style.display = refState.found.length ? "" : "none";
+  $("selCount").textContent = refState.picked.size;
+}
+async function refFetch(path, body, btn) {
+  btn.disabled = true; msg("refMsg", "");
+  try { return await api(path, body); }
+  catch (e) { msg("refMsg", e.message); return null; }
+  finally { btn.disabled = false; }
+}
+$("btnRefSearch").onclick = async () => {
+  const list = await refFetch("/api/references/search", { query: $("refQuery").value, days: $("refDays").value, minViews: $("refMin").value }, $("btnRefSearch"));
+  if (!list) return;
+  refState.found = list; refState.picked = new Set(list.slice(0, 5).map(v => v.id));
+  renderVids();
+  msg("refMsg", list.length ? `${list.length}개 찾음 (조회수순). 상위 5개를 미리 골라뒀어요. 클릭해서 바꿀 수 있습니다.` : "조건에 맞는 영상이 없습니다. 기간을 늘리거나 최소 조회수를 낮춰보세요.", list.length ? "ok" : "warn");
+};
+$("btnRefLookup").onclick = async () => {
+  const list = await refFetch("/api/references/lookup", { urls: $("refUrls").value }, $("btnRefLookup"));
+  if (!list) return;
+  const known = new Set(refState.found.map(v => v.id));
+  refState.found = [...list.filter(v => !known.has(v.id)), ...refState.found];
+  list.forEach(v => refState.picked.add(v.id));
+  renderVids();
+};
+$("btnAnalyze").onclick = async () => {
+  const videos = refState.found.filter(v => refState.picked.has(v.id));
+  if (!videos.length) return msg("refMsg", "분석할 영상을 골라주세요.");
+  $("btnAnalyze").textContent = "분석 중… (30초~1분)";
+  const p = await refFetch("/api/references/analyze", { videos, notes: $("refNotes").value }, $("btnAnalyze"));
+  $("btnAnalyze").innerHTML = `✨ 선택한 <span id="selCount">${refState.picked.size}</span>개 영상 분석해서 공식 만들기`;
+  if (!p) return;
+  await loadRefs(); selectPattern(p);
+  msg("refMsg", `"${p.name}" 공식을 만들어 적용했습니다.` + (p.source === "heuristic" ? " (AI 키가 없어 제목 기반 간이 분석)" : ""), "ok");
+};
+loadRefs();
+
+// ---- 4. 유튜브 ----
+const ytState = { connected: false };
+async function loadYt() {
+  const s = await (await fetch("/api/youtube/status")).json();
+  ytState.connected = s.connected && !s.error;
+  $("ytDot").className = "dot" + (ytState.connected ? " on" : "");
+  $("ytGuide").style.display = s.configured ? "none" : "";
+  $("btnYtConnect").style.display = s.configured && !ytState.connected ? "" : "none";
+  $("btnYtDisconnect").style.display = s.connected ? "" : "none";
+  $("ytWho").innerHTML = !s.configured ? "OAuth 클라이언트 미설정"
+    : s.error ? `<span style="color:#8f1d1b">${s.error}</span>`
+    : s.connected ? `연결됨 · <b>${s.channel?.title || "내 채널"}</b>` : "구글 계정이 연결되지 않았습니다";
+  updateUploadButton();
+}
+function updateUploadButton() {
+  const c = state.current;
+  $("btnYtUpload").disabled = !(ytState.connected && c?.base && !c.yt);
+  $("btnYtUpload").textContent = c?.yt ? "✓ 이미 업로드된 영상" : "⬆ 지금 보고 있는 영상 업로드";
+}
+function affiliateLink() {
+  const m = $("ytDesc").value.match(/https?:\/\/\S+/);
+  return $("aff").value.trim() || (m ? m[0] : "");
+}
+function ytOptions() {
+  const o = {
+    privacy: $("ytPrivacy").value,
+    publishAt: $("ytPublishAt").value ? new Date($("ytPublishAt").value).toISOString() : undefined,
+    synthetic: $("ytSynthetic").checked,
+  };
+  const link = affiliateLink();
+  if ($("ytComment").checked && link) {
+    o.comment = `👉 구매 링크: ${link}` + ($("aff").value.trim()
+      ? "\n이 포스팅은 제휴 마케팅 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다." : "");
+  }
+  return o;
+}
+function ytDone(yt) {
+  const when = yt.publishAt ? ` · ${new Date(yt.publishAt).toLocaleString("ko-KR")} 공개 예약` : "";
+  $("ytMsg").className = "msg show ok";
+  $("ytMsg").innerHTML = `업로드 완료! <a class="yt-link" href="${yt.url}" target="_blank">${yt.url}</a> (${yt.privacy}${when})` +
+    (yt.comment ? `<br/>댓글: ${yt.comment}` : "");
+  if (state.current) state.current.yt = yt;
+  updateUploadButton(); loadLib();
+}
+$("btnYtConnect").onclick = () => location.href = "/auth/google";
+$("btnYtDisconnect").onclick = async () => {
+  if (!confirm("유튜브 계정 연결을 해제할까요?")) return;
+  await fetch("/api/youtube/disconnect", { method: "POST" }); loadYt();
+};
+$("btnYtUpload").onclick = async () => {
+  const c = state.current; if (!c?.base) return;
+  const body = { name: c.base, ...ytOptions() };
+  if (c.fromEditor) { const s = readScript(); Object.assign(body, { title: s.youtubeTitle, description: s.description, hashtags: s.hashtags }); }
+  if (body.privacy === "public" && !body.publishAt && !confirm("바로 '공개'로 업로드합니다. 계속할까요?")) return;
+  $("btnYtUpload").disabled = true; msg("ytMsg", "");
+  const r = await fetch("/api/youtube/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const { jobId, error } = await r.json();
+  if (error) { msg("ytMsg", error); return updateUploadButton(); }
+  pollYt(jobId);
+};
+async function pollYt(id) {
+  const j = await (await fetch("/api/jobs/" + id)).json();
+  $("ytBar").style.width = (j.progress || 0) + "%"; $("ytProgress").textContent = j.message || "";
+  if (j.status === "running") return setTimeout(() => pollYt(id), 1000);
+  if (j.status === "error") { msg("ytMsg", "업로드 실패: " + j.message); return updateUploadButton(); }
+  ytDone(j.youtube);
+}
+const qs = new URLSearchParams(location.search);
+if (qs.get("yt")) {
+  msg("ytMsg", qs.get("yt") === "connected" ? "유튜브 계정이 연결되었습니다." : "구글 계정 연결이 취소되었습니다.", qs.get("yt") === "connected" ? "ok" : "warn");
+  history.replaceState(null, "", "/");
+}
+loadYt();
+
+// ================= 6. 인스타 · 틱톡 =================
+const pState = { ig: {}, tt: {} };
+const PRIV_KO = { PUBLIC_TO_EVERYONE: "전체 공개", MUTUAL_FOLLOW_FRIENDS: "맞팔 친구", FOLLOWER_OF_CREATOR: "팔로워", SELF_ONLY: "나만 보기" };
+async function postJson(path, body) { return api(path, body || {}); }
+async function pollJob(id, bar, prog, onDone, onErr) {
+  const j = await (await fetch("/api/jobs/" + id)).json();
+  $(bar).style.width = (j.progress || 0) + "%"; $(prog).textContent = j.message || "";
+  if (j.status === "running") return setTimeout(() => pollJob(id, bar, prog, onDone, onErr), 1200);
+  j.status === "error" ? onErr(j.message) : onDone(j.result);
+}
+function platBody() {
+  const c = state.current, body = { name: c.base };
+  if (c.fromEditor) { const s = readScript(); Object.assign(body, { title: s.youtubeTitle, description: s.description, hashtags: s.hashtags }); }
+  return body;
+}
+
+async function loadIg() {
+  const s = pState.ig = await (await fetch("/api/instagram/status")).json();
+  $("igDot").className = "dot" + (s.connected && !s.error ? " on" : "");
+  $("igWho").innerHTML = !s.connected ? "연결되지 않음" :
+    `<b>@${escHtml(s.username)}</b>` + (s.quota ? ` · 오늘 ${s.quota.used}/${s.quota.total}개 게시` : "") +
+    (s.error ? `<br/><span style="color:#8f1d1b">${escHtml(s.error)}</span>` : "") + (s.longLived ? "" : ' <span style="color:#8a6d00">(단기 토큰)</span>');
+  $("igSetup").style.display = s.connected ? "none" : "";
+  $("igOpts").style.display = s.connected ? "" : "none";
+  $("igDisconnect").style.display = s.connected ? "" : "none";
+  $("igAccWrap").style.display = s.accounts?.length > 1 ? "" : "none";
+  $("igAcc").innerHTML = (s.accounts || []).map(a => `<option value="${a.igUserId}" ${a.igUserId === s.selected ? "selected" : ""}>@${escHtml(a.username)} (${escHtml(a.pageName)})</option>`).join("");
+  updatePlatButtons();
+}
+$("igConnect").onclick = async () => {
+  $("igConnect").disabled = true; msg("igMsg", "");
+  try {
+    await postJson("/api/instagram/connect", { token: $("igToken").value, appId: $("igAppId").value.trim(), appSecret: $("igAppSecret").value.trim() });
+    $("igToken").value = $("igAppSecret").value = "";
+    msg("igMsg", "인스타그램이 연결되었습니다.", "ok"); await loadIg();
+  } catch (e) { msg("igMsg", e.message); }
+  $("igConnect").disabled = false;
+};
+$("igAcc").onchange = async () => { await postJson("/api/instagram/select", { igUserId: $("igAcc").value }); loadIg(); };
+$("igDisconnect").onclick = async () => { if (confirm("인스타그램 연결을 해제할까요?")) { await postJson("/api/instagram/disconnect"); loadIg(); } };
+function igOptions() {
+  const link = $("aff").value.trim();
+  return { shareToFeed: $("igFeed").checked, comment: $("igComment").checked && link ? `👉 구매 링크: ${link}\n이 포스팅은 제휴 마케팅 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.` : undefined };
+}
+function igDone(r) {
+  $("igMsg").className = "msg show ok";
+  $("igMsg").innerHTML = `릴스 게시 완료! <a class="yt-link" href="${r.url}" target="_blank">${escHtml(r.url)}</a>` + (r.comment ? `<br/>댓글: ${escHtml(r.comment)}` : "");
+  if (state.current) state.current.ig = r; updatePlatButtons(); loadLib();
+}
+$("igUpload").onclick = async () => {
+  if (!state.current?.base) return;
+  $("igUpload").disabled = true; msg("igMsg", "");
+  try {
+    const { jobId } = await postJson("/api/instagram/upload", { ...platBody(), ...igOptions() });
+    pollJob(jobId, "igBar", "igProgress", igDone, (m) => { msg("igMsg", "업로드 실패: " + m); updatePlatButtons(); });
+  } catch (e) { msg("igMsg", e.message); updatePlatButtons(); }
+};
+
+async function loadTt() {
+  const s = pState.tt = await (await fetch("/api/tiktok/status")).json();
+  $("ttRedirect").textContent = s.redirectUri;
+  $("ttDot").className = "dot" + (s.connected && !s.error ? " on" : "");
+  $("ttWho").innerHTML = !s.configured ? "앱 설정 필요" : !s.connected ? "계정이 연결되지 않음" :
+    s.error ? `<span style="color:#8f1d1b">${escHtml(s.error)}</span>` : `<b>@${escHtml(s.username)}</b> ${escHtml(s.nickname || "")}`;
+  $("ttSetup").style.display = s.configured ? "none" : "";
+  $("ttConnect").style.display = s.configured && !s.connected ? "" : "none";
+  $("ttDisconnect").style.display = s.connected ? "" : "none";
+  $("ttOpts").style.display = s.connected ? "" : "none";
+  const opts = s.privacyOptions?.length ? s.privacyOptions : ["SELF_ONLY"];
+  $("ttPrivacy").innerHTML = opts.map(o => `<option value="${o}" ${o === "SELF_ONLY" ? "selected" : ""}>${PRIV_KO[o] || o}</option>`).join("");
+  ttModeChanged(); updatePlatButtons();
+}
+function ttModeChanged() {
+  const direct = $("ttMode").value === "direct";
+  $("ttPrivWrap").style.display = direct ? "" : "none";
+  $("ttHint").textContent = direct
+    ? "심사(audit) 전 앱은 '나만 보기'로만 게시되고 틱톡 계정이 비공개여야 합니다. 하루 최대 5명까지 게시할 수 있습니다."
+    : "틱톡 앱 알림(받은편지함)으로 초안이 갑니다. 앱에서 열어 음악·공개 범위를 정하고 게시하면 됩니다. 심사 없이도 공개 게시가 가능한 방식입니다.";
+}
+$("ttMode").onchange = ttModeChanged;
+$("ttSave").onclick = async () => {
+  try { await postJson("/api/tiktok/app", { clientKey: $("ttKey").value, clientSecret: $("ttSecret").value }); $("ttSecret").value = ""; loadTt(); }
+  catch (e) { msg("ttMsg", e.message); }
+};
+$("ttConnect").onclick = () => location.href = "/auth/tiktok";
+$("ttDisconnect").onclick = async () => { if (confirm("틱톡 연결을 해제할까요?")) { await postJson("/api/tiktok/disconnect"); loadTt(); } };
+function ttOptions() {
+  return { mode: $("ttMode").value, privacy: $("ttPrivacy").value, aigc: $("ttAigc").checked,
+    brandContent: $("ttBrand").checked && Boolean($("aff").value.trim()) };
+}
+function ttDone(r) {
+  $("ttMsg").className = "msg show ok";
+  $("ttMsg").innerHTML = (r.url ? `게시됨: <a class="yt-link" href="${r.url}" target="_blank">${escHtml(r.url)}</a>` : r.mode === "inbox" ? "초안을 보냈습니다." : "틱톡으로 보냈습니다.") + ` ${escHtml(r.note || "")}`;
+  if (state.current) state.current.tt = r; updatePlatButtons(); loadLib();
+}
+$("ttUpload").onclick = async () => {
+  if (!state.current?.base) return;
+  const o = ttOptions();
+  if (o.mode === "direct" && o.brandContent && o.privacy === "SELF_ONLY" && !confirm("유료 파트너십 표시와 '나만 보기'를 함께 쓰면 틱톡이 거절할 수 있습니다. 계속할까요?")) return;
+  $("ttUpload").disabled = true; msg("ttMsg", "");
+  try {
+    const { jobId } = await postJson("/api/tiktok/upload", { ...platBody(), ...o });
+    pollJob(jobId, "ttBar", "ttProgress", ttDone, (m) => { msg("ttMsg", "전송 실패: " + m); updatePlatButtons(); });
+  } catch (e) { msg("ttMsg", e.message); updatePlatButtons(); }
+};
+function updatePlatButtons() {
+  const c = state.current;
+  $("igUpload").disabled = !(pState.ig.connected && c?.base && !c.ig);
+  $("igUpload").textContent = c?.ig ? "✓ 인스타에 올린 영상" : "⬆ 인스타에 올리기";
+  $("ttUpload").disabled = !(pState.tt.connected && !pState.tt.error && c?.base && !c.tt);
+  $("ttUpload").textContent = c?.tt ? "✓ 틱톡으로 보낸 영상" : "⬆ 틱톡으로 보내기";
+}
+if (qs.get("tt")) {
+  msg("ttMsg", qs.get("tt") === "connected" ? "틱톡 계정이 연결되었습니다." : "틱톡 연결이 취소되었습니다.", qs.get("tt") === "connected" ? "ok" : "warn");
+  history.replaceState(null, "", "/");
+}
+loadIg(); loadTt();
+
+// ================= CSV 일괄 제작 =================
+document.querySelectorAll(".modes button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".modes button").forEach(x => x.classList.toggle("on", x === b));
+  for (const id of ["singleMode", "topicMode", "batchMode", "coupangMode", "officeMode"]) $(id).style.display = id === b.dataset.mode ? "" : "none";
+  if (b.dataset.mode === "batchMode") { fillBatchSelects(); loadBatchHistory(); }
+  if (b.dataset.mode === "coupangMode") cpLoad();
+  if (b.dataset.mode === "topicMode") tpInit();
+  const office = b.dataset.mode === "officeMode";
+  if (office && !$("officeFrame").src) $("officeFrame").src = "/office.html";
+  $("miniOffice").style.display = office ? "none" : "";
+});
+// 작은 오피스 창 (접기 상태 기억)
+function setMiniOffice(open) {
+  $("miniOffice").classList.toggle("closed", !open);
+  $("moToggle").textContent = open ? "–" : "+";
+  if (open && !$("moFrame").src) $("moFrame").src = "/office.html?mini=1";
+  localStorage.setItem("miniOffice", open ? "1" : "0");
+}
+setMiniOffice(localStorage.getItem("miniOffice") !== "0");
+$("moToggle").onclick = () => setMiniOffice($("miniOffice").classList.contains("closed"));
+const openOffice = () => document.querySelector('.modes button[data-mode="officeMode"]').click();
+$("moBig").onclick = openOffice;
+addEventListener("message", (e) => { if (e.origin === location.origin && e.data?.type === "office-open") openOffice(); });
+const bState = { products: [], polling: null };
+const STATUS = { waiting: "대기", scraping: "페이지 분석", images: "이미지", script: "대본", render: "영상 제작", upload: "업로드", done: "완료", error: "실패", skipped: "건너뜀" };
+
+function fillBatchSelects() {
+  $("bVoice").innerHTML = $("voice").innerHTML;
+  const cur = $("bRef").value;
+  $("bRef").innerHTML = `<option value="">선택 안 함 (기본 구조)</option>` +
+    `<optgroup label="기본 공식">${refState.presets.map(p => `<option value="${p.id}">${escHtml(p.name)}</option>`).join("")}</optgroup>` +
+    (refState.saved.length ? `<optgroup label="내 공식">${refState.saved.map(p => `<option value="${p.id}">${escHtml(p.name)}</option>`).join("")}</optgroup>` : "");
+  $("bRef").value = cur || refState.selected?.id || "";
+}
+
+async function previewCsv() {
+  msg("bMsg", ""); $("bPreview").innerHTML = ""; $("bStartBtn").disabled = true;
+  if (!$("bCsv").files[0]) return;
+  const fd = new FormData();
+  fd.append("csv", $("bCsv").files[0]);
+  fd.append("imageNames", JSON.stringify([...$("bImages").files].map(f => f.name)));
+  try {
+    const r = await fetch("/api/batch/preview", { method: "POST", body: fd });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    bState.products = j;
+    const ok = j.filter(p => !p.errors).length;
+    $("bPreview").innerHTML = `<table class="grid"><tr><th>행</th><th>상품</th><th>가격</th><th>이미지</th><th>공식 · 업로드</th><th>확인</th></tr>` +
+      j.map(p => `<tr><td>${p.row}</td><td><b>${escHtml(p.name || "(URL에서 가져옴)")}</b>${p.url ? `<br/><span class="w" style="color:var(--muted)">${escHtml(p.url.slice(0, 40))}</span>` : ""}</td>
+        <td>${escHtml(p.price)}</td><td>${p.images.length || (p.url ? "페이지에서" : 0)}</td>
+        <td>${escHtml(([...refState.presets, ...refState.saved].find(x => x.id === p.referenceId)?.name) || "-")}<br/>${escHtml(p.publishAt ? "예약 " + new Date(p.publishAt).toLocaleString("ko-KR") : (p.privacy || ""))}</td>
+        <td>${p.errors ? `<span class="e">✕ ${escHtml(p.errors.join(", "))}</span>` : p.warnings.length ? p.warnings.map(w => `<div class="w">⚠ ${escHtml(w)}</div>`).join("") : "✔"}</td></tr>`).join("") + "</table>";
+    msg("bMsg", `${j.length}개 상품 중 ${ok}개 제작 가능` + (ok < j.length ? " (✕ 표시된 줄은 건너뜁니다)" : ""), ok ? "ok" : "err");
+    $("bStartBtn").disabled = !ok;
+    $("bStartBtn").textContent = `🚀 ${ok}개 일괄 제작 시작`;
+    checkUploadPlan();
+  } catch (e) { msg("bMsg", e.message); }
+}
+$("bCsv").onchange = previewCsv;
+$("bImages").onchange = previewCsv;
+
+function checkUploadPlan() {
+  const mode = $("bUpload").value;
+  $("bSchedule").style.display = mode === "schedule" ? "" : "none";
+  $("bUpOpts").style.display = mode === "none" ? "none" : "";
+  const n = mode === "none" ? 0 : mode === "row" ? bState.products.filter(p => !p.errors && (p.privacy && p.privacy !== "none" || p.publishAt)).length : bState.products.filter(p => !p.errors).length;
+  const warns = [];
+  if (n && !ytState.connected) warns.push("유튜브 계정이 연결되지 않았습니다. '한 개 만들기' 화면의 5단계에서 먼저 연결해 주세요. 지금 시작하면 영상만 만들어집니다.");
+  if (n > 6) warns.push(`${n}개를 업로드합니다. 기본 API 할당량으로는 하루 약 6개까지만 올라가고, 한도를 넘으면 나머지는 '업로드 보류'로 남습니다. 남은 영상은 나중에 개별로 올릴 수 있습니다.`);
+  if (mode === "schedule" && !$("bStart").value) warns.push("첫 공개 시각을 정해 주세요.");
+  if ($("bIg").checked && !pState.ig.connected) warns.push("인스타그램이 연결되지 않았습니다.");
+  if ($("bTt").checked && !pState.tt.connected) warns.push("틱톡이 연결되지 않았습니다.");
+  if ($("bTt").checked && $("ttMode").value === "direct") warns.push("틱톡 '바로 게시'는 심사 전 앱이면 '나만 보기'로만 올라갑니다.");
+  msg("bUpMsg", warns.join(" "), "warn");
+}
+$("bUpload").onchange = checkUploadPlan;
+$("bIg").onchange = checkUploadPlan;
+$("bAi").onchange = () => {
+  $("bAiOpts").style.display = $("bAi").value === "none" ? "none" : "";
+  if ($("bAi").value === "none") return msg("bAiMsg", "");
+  msg("bAiMsg", !gen.ok ? "ChatGPT(Codex CLI)가 연결되지 않았습니다. '한 개 만들기' 화면 1단계에서 설정 방법을 확인하세요." :
+    $("bAi").value === "add" ? "상품마다 이미지 생성 시간(장당 30초~1분)이 더 걸리고, ChatGPT 이미지 한도를 씁니다. 상품 사진이 있으면 참고로 써서 만듭니다." :
+    "이미지가 없는 상품은 설명만으로 만들어서 실제 상품과 다를 수 있습니다. 결과를 꼭 확인하세요.", gen.ok ? "warn" : "err");
+};
+$("bTt").onchange = checkUploadPlan;
+$("bStart").onchange = checkUploadPlan;
+
+$("bStartBtn").onclick = async () => {
+  if ($("bUpload").value === "schedule" && !$("bStart").value) return checkUploadPlan();
+  const fd = new FormData();
+  fd.append("csv", $("bCsv").files[0]);
+  [...$("bImages").files].forEach(f => fd.append("images", f));
+  if ($("bBgm").files[0]) fd.append("bgm", $("bBgm").files[0]);
+  fd.append("settings", JSON.stringify({
+    referenceId: $("bRef").value || undefined, tone: $("bTone").value, duration: $("bDuration").value,
+    voice: $("bVoice").value, rate: $("bRate").value,
+    upload: {
+      mode: $("bUpload").value, startAt: $("bStart").value ? new Date($("bStart").value).toISOString() : undefined,
+      intervalHours: +$("bInterval").value, synthetic: $("bSynthetic").checked, comment: $("bComment").checked,
+    },
+    aiImages: $("bAi").value === "none" ? undefined : { mode: $("bAi").value, kind: $("bAiKind").value, count: +$("bAiCount").value },
+    instagram: $("bIg").checked ? { enabled: true, comment: $("igComment").checked, shareToFeed: $("igFeed").checked } : undefined,
+    tiktok: $("bTt").checked ? { enabled: true, ...ttOptions() } : undefined,
+  }));
+  $("bStartBtn").disabled = true; $("bStartBtn").textContent = "파일 올리는 중…";
+  try {
+    const r = await fetch("/api/batch/start", { method: "POST", body: fd });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    watchBatch(j.id);
+  } catch (e) { msg("bMsg", e.message); $("bStartBtn").disabled = false; $("bStartBtn").textContent = "🚀 다시 시작"; }
+};
+
+function watchBatch(id) {
+  clearTimeout(bState.polling);
+  $("bRunSec").style.display = "";
+  $("bRunSec").scrollIntoView({ behavior: "smooth", block: "start" });
+  const tick = async () => {
+    const r = await fetch("/api/batch/" + id);
+    if (!r.ok) return;
+    const b = await r.json();
+    renderBatch(b);
+    if (b.status === "running") bState.polling = setTimeout(tick, 1500);
+    else { $("bStartBtn").disabled = false; $("bStartBtn").textContent = "🚀 일괄 제작 시작"; loadBatchHistory(); loadLib(); }
+  };
+  tick();
+}
+function renderBatch(b) {
+  const total = b.items.length;
+  const done = b.items.filter(i => ["done", "error", "skipped"].includes(i.status)).length;
+  const okN = b.items.filter(i => i.status === "done").length;
+  const upN = b.items.filter(i => i.youtube).length;
+  const pct = Math.round(b.items.reduce((a, i) => a + (["done", "error", "skipped"].includes(i.status) ? 100 : i.progress || 0), 0) / total);
+  $("bBar").style.width = pct + "%";
+  $("bRunTitle").textContent = `#${b.id} · ${new Date(b.createdAt).toLocaleString("ko-KR")}`;
+  const state = { running: "진행 중", done: "모두 끝났습니다", cancelled: "취소됨", interrupted: "서버가 꺼져 중단됨", error: "오류" }[b.status] || b.status;
+  $("bSummary").textContent = `${state} · ${done}/${total} 처리 · 성공 ${okN}개` + (upN ? ` · 업로드 ${upN}개` : "");
+  $("bCancel").style.display = b.status === "running" ? "" : "none";
+  $("bCancel").onclick = async () => { if (confirm("남은 상품을 취소할까요? 지금 만드는 상품은 끝까지 만듭니다.")) await fetch(`/api/batch/${b.id}/cancel`, { method: "POST" }); };
+  $("bResult").style.display = b.resultCsv ? "" : "none";
+  if (b.resultCsv) $("bResult").href = b.resultCsv;
+  $("bRows").innerHTML = `<table class="grid"><tr><th>행</th><th>상품</th><th>상태</th><th>결과</th></tr>` + b.items.map(it => {
+    const cls = it.status === "done" ? "done" : it.status === "error" ? "error" : ["waiting", "skipped"].includes(it.status) ? "" : "run";
+    return `<tr><td>${it.row}</td><td><b>${escHtml(it.name)}</b></td>
+      <td><span class="badge ${cls}">${STATUS[it.status] || it.status}</span>
+        ${cls === "run" ? `<div class="mini"><i style="width:${it.progress || 0}%"></i></div>` : ""}
+        <div style="font-size:12px;color:var(--muted);margin-top:3px">${escHtml(it.message || "")}</div>
+        ${it.warning ? `<div class="w">⚠ ${escHtml(it.warning)}</div>` : ""}</td>
+      <td>${it.video ? `<a href="#" data-v="${it.video}">▶ 영상</a> · <a href="${it.video}" download>받기</a>` : ""}
+        ${it.instagram ? `<br/><a class="yt-link" href="${it.instagram.url}" target="_blank">인스타</a>` : ""}
+        ${it.tiktok ? `<br/><span class="yt-link">${it.tiktok.url ? `<a class="yt-link" href="${it.tiktok.url}" target="_blank">틱톡</a>` : it.tiktok.mode === "inbox" ? "틱톡 초안 전송됨" : "틱톡 전송됨"}</span>` : ""}
+        ${it.youtube ? `<br/><a class="yt-link" href="${it.youtube.url}" target="_blank">유튜브</a>${it.youtube.publishAt ? ` <span style="font-size:12px">(${new Date(it.youtube.publishAt).toLocaleString("ko-KR")} 공개)</span>` : ""}` : ""}</td></tr>`;
+  }).join("") + "</table>";
+  $("bRows").querySelectorAll("[data-v]").forEach(a => a.onclick = (e) => {
+    e.preventDefault(); $("bPhone").innerHTML = `<video src="${a.dataset.v}" controls autoplay playsinline></video>`;
+  });
+}
+async function loadBatchHistory() {
+  const list = await (await fetch("/api/batches")).json();
+  $("bHistory").innerHTML = list.map(b => `<a href="#" data-id="${b.id}">#${b.id} · ${new Date(b.createdAt).toLocaleString("ko-KR")} · ${b.done}/${b.total}${b.status === "running" ? ' <span class="tag">진행 중</span>' : ""}</a>`).join("") ||
+    `<div style="font-size:13px;color:var(--muted);padding-top:6px">아직 없음</div>`;
+  $("bHistory").querySelectorAll("a").forEach(a => a.onclick = (e) => { e.preventDefault(); watchBatch(a.dataset.id); });
+  const running = list.find(b => b.status === "running");
+  if (running && $("bRunSec").style.display === "none") watchBatch(running.id);
+}
+
+// ================= 쿠팡 자동화 =================
+const cpState = { status: null, items: [], picked: new Set(), plans: null };
+const cpJson = async (url, body) => {
+  const r = await fetch(url, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || "실패");
+  return j;
+};
+const won = (n) => n == null ? "" : Number(n).toLocaleString("ko-KR") + "원";
+const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`; };
+
+async function cpLoad() {
+  if (!$("cpVoice").options.length) $("cpVoice").innerHTML = $("voice").innerHTML;
+  try { cpRender(await cpJson("/api/coupang/status")); } catch (e) { msg("cpMsg", e.message); }
+  try { cpSetList(await cpJson("/api/coupang/candidates")); } catch {}
+}
+function cpRender(s) {
+  cpState.status = s;
+  $("cpDot").className = "dot" + (s.connected ? " on" : "");
+  $("cpWho").innerHTML = s.demo ? `<b>체험 모드</b> · 지어낸 예시 상품·순위로 움직입니다. 진짜 쿠팡과는 관계없어요. (연결 해제하면 끝)` : s.connected ? `연결됨 · 키 <code>${escHtml(s.keyHint)}</code>${s.subId ? ` · 채널 <b>${escHtml(s.subId)}</b>` : " · 채널 ID 없음"}` : "쿠팡 파트너스가 연결되지 않았습니다";
+  $("cpSetup").style.display = s.connected ? "none" : "";
+  $("cpDisconnect").style.display = s.connected ? "" : "none";
+  $("cpDisconnect").textContent = s.demo ? "체험 끝내기" : "연결 해제";
+  $("cpMeter").style.width = Math.min(100, s.calls.lastHour / s.calls.limit * 100) + "%";
+  $("cpMeterTxt").textContent = `${s.calls.lastHour}/${s.calls.limit}`;
+  if (s.lockedUntil) msg("cpMsg", `쿠팡이 호출을 막아 ${new Date(s.lockedUntil).toLocaleString("ko-KR")}까지 쉬는 중입니다.`, "warn");
+  const st = s.settings;
+  if (!$("cpCats").children.length) {
+    $("cpCats").innerHTML = Object.entries(s.categories).map(([id, n]) => `<label><input type="checkbox" value="${id}" ${st.categories.includes(+id) ? "checked" : ""}/>${escHtml(n)}</label>`).join("");
+    $("cpCats").onchange = cpCost;
+    $("cpOrders").checked = st.useOrders;
+    $("cpEvery").value = String(st.track.everyHours);
+    $("cpTrack").checked = st.track.enabled;
+    $("cpAuto").checked = st.auto.enabled;
+    $("cpTime").value = st.auto.time;
+    $("cpCount").value = String(st.auto.count);
+    $("cpDuration").value = String(st.auto.duration);
+    if (st.auto.voice) $("cpVoice").value = st.auto.voice;
+    $("cpAi").value = st.auto.aiImages?.mode === "add" ? "add" : "none";
+    $("cpUpload").value = ["private", "unlisted"].includes(st.auto.upload?.mode) ? st.auto.upload.mode : "none";
+    $("cpIg").checked = Boolean(st.auto.instagram); $("cpTt").checked = Boolean(st.auto.tiktok);
+  }
+  $("cpAutoInfo").textContent = [
+    s.lastResearch ? `마지막 기록 ${ago(s.lastResearch)}` : "아직 기록 없음",
+    `기록 ${s.snapshots}개`,
+    s.auto?.lastDay ? `마지막 자동 제작 ${s.auto.lastDay}` : "",
+  ].filter(Boolean).join(" · ");
+  cpCost();
+}
+const cpCats = () => [...$("cpCats").querySelectorAll("input:checked")].map(i => +i.value);
+function cpCost() {
+  const n = cpCats().length + 1 + ($("cpOrders").checked ? 1 : 0);
+  const left = cpState.status ? cpState.status.calls.limit - cpState.status.calls.lastHour : 0;
+  $("cpResInfo").textContent = `이번 리서치 호출 ${n}회 · 남은 호출 ${left}회`;
+  $("cpResearch").disabled = !cpState.status?.connected || n > left || cpState.status?.running;
+}
+$("cpOrders").onchange = cpCost;
+
+$("cpConnect").onclick = async () => {
+  $("cpConnect").disabled = true; $("cpConnect").textContent = "확인 중…";
+  try {
+    await cpJson("/api/coupang/connect", { accessKey: $("cpAk").value, secretKey: $("cpSk").value, subId: $("cpSub").value });
+    $("cpSk").value = "";
+    msg("cpMsg", "연결됐어요! 이제 리서치를 눌러 보세요.", "ok");
+    cpRender(await cpJson("/api/coupang/status"));
+  } catch (e) { msg("cpMsg", e.message); }
+  finally { $("cpConnect").disabled = false; $("cpConnect").textContent = "연결하기"; }
+};
+$("cpDemo").onclick = async () => {
+  $("cpDemo").disabled = true;
+  try {
+    const s = await cpJson("/api/coupang/demo", {});
+    $("cpCats").innerHTML = ""; cpRender(await cpJson("/api/coupang/status"));
+    msg("cpMsg", "체험 모드를 켰어요. 2단계에서 '지금 리서치'를 눌러 보세요. 어제·일주일 전 기록을 미리 넣어 둬서 바로 급상승이 보입니다.", "ok");
+    $("cpResearch").scrollIntoView({ behavior: "smooth", block: "center" });
+  } catch (e) { msg("cpMsg", e.message); }
+  finally { $("cpDemo").disabled = false; }
+};
+$("cpDisconnect").onclick = async () => {
+  if (!confirm(cpState.status?.demo ? "체험 모드를 끝낼까요? (예시 기록도 지워집니다)" : "쿠팡 파트너스 연결을 해제할까요? (저장된 키 삭제)")) return;
+  await cpJson("/api/coupang/disconnect", {});
+  cpState.items = []; cpState.picked.clear(); $("cpList").innerHTML = ""; msg("cpResMsg", ""); cpPicked();
+  cpRender(await cpJson("/api/coupang/status"));
+};
+
+$("cpResearch").onclick = async () => {
+  const cats = cpCats();
+  if (!cats.length) return msg("cpResMsg", "카테고리를 하나 이상 골라 주세요.");
+  $("cpResearch").disabled = true; $("cpResearch").textContent = "리서치 중… (카테고리당 2초 정도)";
+  try {
+    await cpJson("/api/coupang/settings", { categories: cats, useOrders: $("cpOrders").checked });
+    const r = await cpJson("/api/coupang/research", { categories: cats, useOrders: $("cpOrders").checked });
+    cpSetList(r);
+  } catch (e) { msg("cpResMsg", e.message); }
+  finally { $("cpResearch").textContent = "🔎 지금 리서치"; cpRender(await cpJson("/api/coupang/status")); }
+};
+function cpSetList(r) {
+  cpState.items = r.items || [];
+  if (!r.ts) { $("cpList").innerHTML = ""; return; }
+  msg("cpResMsg",
+    (r.trendReady ? `${ago(r.ts)} 리서치 · ${r.compared} 기록과 비교한 급상승 순입니다.` : `${ago(r.ts)} 리서치 · 아직 비교할 이전 기록이 없어 현재 순위 기준입니다. 순위 자동 기록을 켜 두면 몇 시간 뒤부터 급상승이 잡힙니다.`) +
+    (r.errors?.length ? ` (일부 실패: ${r.errors.join(" / ")})` : ""), r.errors?.length ? "warn" : "ok");
+  cpList();
+}
+$("cpHideDone").onchange = cpList; $("cpOnlyUp").onchange = cpList;
+function cpList() {
+  let list = cpState.items;
+  if ($("cpHideDone").checked) list = list.filter(x => !x.produced);
+  if ($("cpOnlyUp").checked) list = list.filter(x => x.reasons.some(r => /↑|진입|상승|주문/.test(r)));
+  list = list.slice(0, 20);
+  $("cpList").innerHTML = list.length ? `<table class="grid cp"><tr><th></th><th></th><th>상품</th><th>왜 뜨나</th><th>점수</th></tr>` + list.map(x => `
+    <tr data-id="${x.productId}" class="${cpState.picked.has(x.productId) ? "on" : ""}">
+      <td><input type="checkbox" ${cpState.picked.has(x.productId) ? "checked" : ""}/></td>
+      <td>${x.image ? `<img src="${escHtml(x.image)}" loading="lazy" referrerpolicy="no-referrer"/>` : ""}</td>
+      <td><b>${escHtml(x.name.slice(0, 48))}</b><div style="font-size:12px;color:var(--muted)">${escHtml(x.categoryName)}${x.rank ? ` · ${x.rank}위` : ""} · ${won(x.price)}${x.isRocket ? " · 로켓" : ""}${x.produced ? ' · <span class="tag">만듦</span>' : ""}</div></td>
+      <td style="font-size:12px">${x.reasons.map(r => /↑|진입|상승|주문|특가/.test(r) ? `<span class="up">${escHtml(r)}</span>` : escHtml(r)).join("<br/>")}</td>
+      <td class="score">${x.score}</td></tr>`).join("") + "</table>"
+    : `<div style="font-size:13px;color:var(--muted);margin-top:10px">보여 줄 상품이 없습니다.</div>`;
+  $("cpList").querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = (e) => {
+    const id = tr.dataset.id, x = cpState.items.find(i => i.productId === id);
+    if (cpState.picked.has(id)) cpState.picked.delete(id);
+    else if (cpState.picked.size >= 10) return msg("cpPlanMsg", "한 번에 10개까지 고를 수 있어요.", "warn");
+    else cpState.picked.add(id);
+    if (x?.image) $("cpPhone").innerHTML = `<img src="${escHtml(x.image)}" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:contain;background:#fff"/>`;
+    cpState.plans = null; $("cpPlans").innerHTML = "";
+    cpList(); cpPicked();
+  });
+}
+function cpPicked() {
+  const n = cpState.picked.size;
+  $("cpPicked").innerHTML = n ? `<b>${n}개</b> 골랐어요: ` + [...cpState.picked].map(id => escHtml(cpState.items.find(i => i.productId === id)?.name.slice(0, 18) || id)).join(", ") : "고른 상품 없음 (2단계 표에서 눌러 고르세요)";
+  $("cpPlanBtn").disabled = $("cpProduce").disabled = !n;
+}
+function cpOpts() {
+  return {
+    duration: +$("cpDuration").value, voice: $("cpVoice").value, rate: "+15%", tone: "friendly",
+    aiImages: $("cpAi").value === "add" ? { mode: "add", kind: "lifestyle", count: 2 } : { mode: "none" },
+    upload: { mode: $("cpUpload").value, synthetic: true, comment: true },
+    instagram: $("cpIg").checked, tiktok: $("cpTt").checked,
+  };
+}
+$("cpPlanBtn").onclick = async () => {
+  $("cpPlanBtn").disabled = true; $("cpPlanBtn").textContent = "기획 중…";
+  try {
+    const { plans } = await cpJson("/api/coupang/plan", { productIds: [...cpState.picked] });
+    cpState.plans = plans;
+    $("cpPlans").innerHTML = plans.map(p => `<div class="plan"><b>${escHtml(p.shortName)}</b> · 첫 훅 <b class="h">${escHtml(p.hook)}</b><br/>
+      <span style="color:var(--muted)">${escHtml(p.angle)}${p.target ? ` · 타깃: ${escHtml(p.target)}` : ""}</span><br/>· ${p.features.map(escHtml).join("<br/>· ")}</div>`).join("");
+    msg("cpPlanMsg", "이 기획대로 만들려면 '기획하고 영상 만들기'를 누르세요.", "ok");
+  } catch (e) { msg("cpPlanMsg", e.message); }
+  finally { $("cpPlanBtn").disabled = false; $("cpPlanBtn").textContent = "📝 기획만 먼저 보기"; }
+};
+$("cpProduce").onclick = async () => {
+  $("cpProduce").disabled = true; $("cpProduce").textContent = "기획하는 중…";
+  try {
+    const r = await cpJson("/api/coupang/produce", { productIds: [...cpState.picked], plans: cpState.plans || undefined, opts: cpOpts() });
+    cpState.picked.clear(); cpState.plans = null; $("cpPlans").innerHTML = ""; cpPicked();
+    document.querySelector('.modes button[data-mode="batchMode"]').click();
+    watchBatch(r.id);
+  } catch (e) { msg("cpPlanMsg", e.message); }
+  finally { $("cpProduce").disabled = !cpState.picked.size; $("cpProduce").textContent = "🚀 기획하고 영상 만들기"; }
+};
+$("cpSaveAuto").onclick = async () => {
+  if (!/^\d{1,2}:\d{2}$/.test($("cpTime").value.trim())) return msg("cpAutoMsg", "시각은 10:00 처럼 적어 주세요.");
+  try {
+    await cpJson("/api/coupang/settings", {
+      categories: cpCats(), useOrders: $("cpOrders").checked,
+      track: { enabled: $("cpTrack").checked, everyHours: +$("cpEvery").value },
+      auto: { enabled: $("cpAuto").checked, time: $("cpTime").value.trim(), count: +$("cpCount").value, ...cpOpts() },
+    });
+    msg("cpAutoMsg", $("cpAuto").checked ? `저장했어요. 매일 ${$("cpTime").value} 에 급상승 상품 ${$("cpCount").value}개를 자동으로 만듭니다 (앱이 켜져 있을 때).` : "저장했어요.", "ok");
+  } catch (e) { msg("cpAutoMsg", e.message); }
+};
+cpPicked();
+
+// ================= 주제 영상 (쇼츠·롱폼) =================
+const tp = { res: null, picked: new Map(), plan: null, polling: null };
+const tpFormat = () => document.querySelector('input[name="tpFormat"]:checked').value;
+function tpLengths() {
+  const long = tpFormat() === "long";
+  $("tpPhone").classList.toggle("land", long);
+  if (!$("tpPhone").querySelector("video")) $("tpPhone").innerHTML = long ? "완성된 가로 영상이<br/>여기서 재생됩니다" : "완성된 영상이<br/>여기서 재생됩니다";
+  $("tpLength").innerHTML = long ? [3, 5, 8, 10].map(m => `<option value="${m}" ${m === 5 ? "selected" : ""}>약 ${m}분</option>`).join("")
+    : [30, 45, 60].map(s => `<option value="${s}" ${s === 45 ? "selected" : ""}>약 ${s}초</option>`).join("");
+  $("tpAiCount").innerHTML = (long ? [4, 6, 9, 12] : [3, 4, 6]).map(n => `<option ${n === (long ? 6 : 4) ? "selected" : ""}>${n}</option>`).join("");
+}
+document.querySelectorAll('input[name="tpFormat"]').forEach(r => r.onchange = () => { tpLengths(); });
+tpLengths();
+function tpInit() { if (!$("tpVoice").options.length) $("tpVoice").innerHTML = $("voice").innerHTML; }
+const manFmt = (n) => n >= 10000 ? `${Math.round(n / 1000) / 10}만` : (n || 0).toLocaleString("ko-KR");
+const durFmt = (s) => s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : `${s}초`;
+
+async function tpResearch(url) {
+  const topic = $("tpTopic").value.trim();
+  if (!topic) return msg("tpMsg", "주제를 입력해 주세요.");
+  const btn = url.endsWith("demo") ? $("tpDemo") : $("tpResearch");
+  btn.disabled = true; const old = btn.textContent; btn.textContent = "찾는 중…";
+  try {
+    const r = await cpJson(url, { topic, days: +$("tpDays").value });
+    tp.res = r; tp.picked.clear();
+    [...r.shorts.slice(0, 3), ...r.longs.slice(0, 2)].forEach(v => tp.picked.set(v.id, v));
+    tpRender();
+    msg("tpMsg", r.demo ? "예시 데이터입니다 (지어낸 영상·숫자). 실제 조사는 유튜브 계정을 연결하면 됩니다." : `쇼츠 ${r.shorts.length}개, 롱폼 ${r.longs.length}개를 찾았어요.`, r.demo ? "warn" : "ok");
+  } catch (e) { msg("tpMsg", e.message + (/구글 계정|YOUTUBE_API_KEY/.test(e.message) ? " — '한 개 만들기' 화면에서 유튜브 계정을 연결하거나, 예시 데이터로 체험해 보세요." : "")); }
+  finally { btn.disabled = false; btn.textContent = old; }
+}
+$("tpResearch").onclick = () => tpResearch("/api/topic/research");
+$("tpDemo").onclick = () => tpResearch("/api/topic/demo");
+$("tpSkip").onclick = () => {
+  if (!$("tpTopic").value.trim()) return msg("tpMsg", "주제를 입력해 주세요.");
+  $("tpPlanSec").style.display = ""; $("tpPlanSec").scrollIntoView({ behavior: "smooth" }); tpPickedN();
+};
+$("tpLookup").onclick = async () => {
+  try {
+    const list = await cpJson("/api/topic/lookup", { urls: $("tpUrls").value });
+    tp.res ||= { shorts: [], longs: [], recommend: null };
+    for (const v of list) { (v.kind === "long" ? tp.res.longs : tp.res.shorts).unshift(v); tp.picked.set(v.id, v); }
+    tpRender();
+  } catch (e) { msg("tpMsg", e.message); }
+};
+function tpRender() {
+  const r = tp.res;
+  $("tpResSec").style.display = ""; $("tpPlanSec").style.display = "";
+  if (r.recommend) {
+    const f = r.recommend.format;
+    $("tpRec").innerHTML = `<div class="big">추천 형식: <b>${f === "long" ? "🖥 롱폼" : "📱 쇼츠"}</b></div>` + r.recommend.reasons.map(x => `<div>${escHtml(x)}</div>`).join("");
+    document.querySelector(`input[name="tpFormat"][value="${f}"]`).checked = true; tpLengths();
+  }
+  const card = (v) => `<div class="tp-vid ${tp.picked.has(v.id) ? "on" : ""}" data-id="${escHtml(v.id)}">
+    ${v.thumbnail ? `<img src="${escHtml(v.thumbnail)}" referrerpolicy="no-referrer"/>` : `<div class="noimg">${v.demo ? "예시" : ""}</div>`}
+    <div><b>${escHtml(v.title)}</b>
+    <div class="m">${escHtml(v.channel || "")} · ${durFmt(v.duration)}</div>
+    <div class="m"><b class="v">${manFmt(v.views)}회</b> · 하루 ${manFmt(v.viewsPerDay)}회${v.outlier ? ` · <span class="${v.outlier >= 3 ? "hot" : ""}">구독자의 ${v.outlier}배</span>` : ""}
+    ${v.url ? ` · <a href="${escHtml(v.url)}" target="_blank" onclick="event.stopPropagation()">보기</a>` : ""}</div></div></div>`;
+  $("tpShorts").innerHTML = r.shorts.map(card).join("") || `<div class="m">없음</div>`;
+  $("tpLongs").innerHTML = r.longs.map(card).join("") || `<div class="m">없음</div>`;
+  document.querySelectorAll(".tp-vid").forEach(el => el.onclick = () => {
+    const v = [...r.shorts, ...r.longs].find(x => x.id === el.dataset.id);
+    if (tp.picked.has(v.id)) tp.picked.delete(v.id); else tp.picked.set(v.id, v);
+    el.classList.toggle("on", tp.picked.has(v.id)); tpPickedN();
+  });
+  tpPickedN();
+}
+function tpPickedN() { $("tpPickedN").textContent = `${tp.picked.size}개`; }
+
+$("tpPlan").onclick = async () => {
+  const topic = $("tpTopic").value.trim();
+  if (!topic) return msg("tpPlanMsg", "1단계에서 주제를 입력해 주세요.");
+  $("tpPlan").disabled = true; $("tpPlan").textContent = tpFormat() === "long" ? "기획 중… (롱폼은 1~2분)" : "기획 중…";
+  try {
+    const refs = [...tp.picked.values()].filter(v => !v.demo);
+    const p = await cpJson("/api/topic/plan", { topic, format: tpFormat(), length: +$("tpLength").value, tone: $("tpTone").value, notes: $("tpNotes").value, refs });
+    tp.plan = p; tpShowPlan();
+    msg("tpPlanMsg", p.warning || `${p.scenes.length}개 장면으로 기획했어요. 고칠 곳은 고치고 4단계로 가세요.`, p.warning ? "warn" : "ok");
+  } catch (e) { msg("tpPlanMsg", e.message); }
+  finally { $("tpPlan").disabled = false; $("tpPlan").textContent = "📝 기획 · 대본 만들기"; }
+};
+function tpShowPlan() {
+  const p = tp.plan;
+  $("tpPlanOut").style.display = ""; $("tpMakeSec").style.display = "";
+  $("tpPlanInfo").innerHTML = `<b>${p.format === "long" ? "🖥 롱폼" : "📱 쇼츠"}</b> · ${escHtml(p.angle)}` +
+    (p.whyRefsWorked ? `<div class="m">참고 영상이 잘 된 이유: ${escHtml(p.whyRefsWorked)}</div>` : "") +
+    (p.thumbnailText ? `<div class="m">썸네일 문구 제안: <b>${escHtml(p.thumbnailText)}</b></div>` : "");
+  $("tpTitle").innerHTML = p.titleCandidates.map(t => `<option>${escHtml(t)}</option>`).join("");
+  $("tpHook").value = p.hook;
+  const chars = p.scenes.reduce((a, s) => a + s.narration.length, 0);
+  let lastCh = null;
+  $("tpScenes").innerHTML = `<div class="m" style="margin-bottom:6px">나레이션 ${chars.toLocaleString("ko-KR")}자 · 예상 길이 약 ${Math.round(chars / 7 / (p.format === "long" ? 60 : 1))}${p.format === "long" ? "분" : "초"}</div>` + p.scenes.map((s, i) => {
+    const ch = s.chapter && s.chapter !== lastCh ? `<div class="tp-ch">${escHtml(s.chapter)}</div>` : ""; lastCh = s.chapter;
+    return `${ch}<div class="tp-scene"><span class="no">${i + 1}</span>
+      <textarea data-i="${i}" data-k="narration" rows="2">${escHtml(s.narration)}</textarea>
+      <input type="text" data-i="${i}" data-k="caption" value="${escHtml(s.caption)}" placeholder="화면 큰 글씨"/></div>`;
+  }).join("");
+  $("tpScenes").querySelectorAll("[data-i]").forEach(el => el.oninput = () => (tp.plan.scenes[+el.dataset.i][el.dataset.k] = el.value));
+}
+$("tpVisual").onchange = () => {
+  $("tpAiWrap").style.display = $("tpVisual").value === "ai" ? "" : "none";
+  $("tpUpWrap").style.display = $("tpVisual").value === "upload" ? "" : "none";
+};
+$("tpMake").onclick = async () => {
+  if (!tp.plan) return msg("tpMakeMsg", "먼저 기획을 만들어 주세요.");
+  const empty = tp.plan.scenes.findIndex(s => !s.narration.trim() || /여기에 적어 주세요/.test(s.narration));
+  if (empty >= 0) return msg("tpMakeMsg", `${empty + 1}번 장면 나레이션을 채워 주세요.`);
+  if ($("tpVisual").value === "upload" && !$("tpImages").files.length) return msg("tpMakeMsg", "이미지 파일을 골라 주세요.");
+  const script = { ...tp.plan, youtubeTitle: $("tpTitle").value, hook: $("tpHook").value };
+  const fd = new FormData();
+  if ($("tpVisual").value === "upload") [...$("tpImages").files].forEach(f => fd.append("images", f));
+  if ($("tpBgm").files[0]) fd.append("bgm", $("tpBgm").files[0]);
+  fd.append("payload", JSON.stringify({ script, visual: $("tpVisual").value, aiCount: +$("tpAiCount").value, voice: $("tpVoice").value, rate: $("tpRate").value, upload: { mode: $("tpUpload").value } }));
+  $("tpMake").disabled = true; msg("tpMakeMsg", "");
+  try {
+    const r = await fetch("/api/topic/produce", { method: "POST", body: fd });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error);
+    clearTimeout(tp.polling);
+    const tick = async () => {
+      const job = await (await fetch("/api/jobs/" + j.jobId)).json();
+      $("tpBar").style.width = (job.progress || 0) + "%"; $("tpProgress").textContent = job.message || "";
+      if (job.status === "running") return (tp.polling = setTimeout(tick, 1500));
+      $("tpMake").disabled = false;
+      if (job.status === "error") return msg("tpMakeMsg", job.message);
+      const land = tp.plan.format === "long";
+      $("tpPhone").classList.toggle("land", land);
+      $("tpPhone").innerHTML = `<video src="${job.video}" controls autoplay playsinline></video>`;
+      msg("tpMakeMsg", "x", job.warning ? "warn" : "ok");
+      $("tpMakeMsg").innerHTML = `완성! (${Math.round(job.duration)}초) <a href="${job.video}" download>⬇ 받기</a>` + (job.youtube ? ` · <a href="${job.youtube.url}" target="_blank">유튜브에서 보기</a>` : "") + (job.warning ? `<br/>⚠ ${escHtml(job.warning)}` : "");
+      loadLib();
+    };
+    tick();
+  } catch (e) { msg("tpMakeMsg", e.message); $("tpMake").disabled = false; }
+};
+</script>
+</body>
+</html>

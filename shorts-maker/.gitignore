@@ -1,0 +1,9 @@
+node_modules/
+work/
+output/
+fonts/*.ttf
+.env
+credentials/
+references/
+office-art/
+dist/

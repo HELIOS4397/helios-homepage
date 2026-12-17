@@ -1,0 +1,139 @@
+{
+  "name": "shorts-maker",
+  "version": "1.0.0",
+  "description": "쇼츠·롱폼 영상 자동 제작 앱 (영상 공장)",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "node server.js",
+    "desktop": "electron .",
+    "dist": "electron-builder --publish never",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:linux": "electron-builder --linux --publish never",
+    "icon": "node scripts/make-icon.js",
+    "fonts": "node scripts/fetch-fonts.js",
+    "postinstall": "node scripts/fetch-fonts.js",
+    "office-art": "node scripts/office-art.js",
+    "test": "node scripts/smoke.js"
+  },
+  "keywords": [],
+  "author": "Shorts Factory",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "@ffprobe-installer/ffprobe": "^2.1.2",
+    "@googleapis/youtube": "^42.0.0",
+    "cheerio": "^1.2.0",
+    "express": "^5.3.0",
+    "ffmpeg-static": "^5.3.0",
+    "msedge-tts": "^2.1.1",
+    "multer": "^2.5.0",
+    "pngjs": "^7.0.0",
+    "zod": "^4.6.7"
+  },
+  "productName": "ShortsFactory",
+  "build": {
+    "appId": "com.shortsfactory.desktop",
+    "productName": "ShortsFactory",
+    "copyright": "Shorts Factory",
+    "artifactName": "ShortsFactory-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "server.js",
+      "lib/**",
+      "public/**",
+      "desktop/**",
+      "build/icon.png",
+      "scripts/office-art.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "fonts",
+        "to": "fonts",
+        "filter": [
+          "*.ttf"
+        ]
+      }
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**",
+      "node_modules/@ffprobe-installer/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "영상 공장",
+      "uninstallDisplayName": "영상 공장",
+      "artifactName": "ShortsFactory-Setup-${version}-win-x64.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.video",
+      "icon": "build/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
+    },
+    "dmg": {
+      "title": "ShortsFactory"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "AudioVideo",
+      "icon": "build/icon.png",
+      "desktop": {
+        "entry": {
+          "Name": "영상 공장"
+        }
+      },
+      "executableName": "shortsfactory"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "HELIOS4397",
+        "repo": "helios-homepage",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "devDependencies": {
+    "electron": "^45.8.0",
+    "electron-builder": "^26.18.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HELIOS4397/helios-homepage.git"
+  }
+}

@@ -1,0 +1,100 @@
+# 영상 공장 데스크톱 앱 빌드 (Windows · macOS · Linux)
+# - shorts-maker/ 가 바뀌면 빌드 → Actions 실행 화면 아래 "Artifacts"에서 내려받기
+# - shorts-v1.0.0 같은 태그를 올리면 GitHub Releases에 설치 파일을 올림 (누구나 내려받기)
+name: 영상 공장 데스크톱 앱
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["shorts-maker/**", ".github/workflows/shorts-desktop.yml"]
+    tags: ["shorts-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: 빌드 (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest, target: --win }
+          - { name: macOS, os: macos-latest, target: --mac }
+          - { name: Linux, os: ubuntu-latest, target: --linux }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: shorts-maker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: shorts-maker/package-lock.json
+      - name: 패키지 설치 (+ 한글 폰트 내려받기)
+        run: npm ci
+      - name: 점검 (FFmpeg 자막 지원 · 서버 실행)
+        run: npm test
+      - name: 앱 만들기
+        run: npx electron-builder ${{ matrix.target }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShortsFactory-${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            shorts-maker/dist/*.exe
+            shorts-maker/dist/*.dmg
+            shorts-maker/dist/*.AppImage
+
+  release:
+    name: 릴리스 올리기
+    if: startsWith(github.ref, 'refs/tags/shorts-v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - name: GitHub Release 만들기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          cat > notes.md <<'NOTES'
+          ## 🎬 영상 공장
+
+          주제나 상품만 정하면 인기 영상 조사 → 기획·대본 → 음성·자막 → 쇼츠·롱폼 영상까지 자동으로 만드는 앱입니다.
+
+          ### 내려받기
+          아래 **Assets**에서 내 컴퓨터에 맞는 파일 하나를 받으세요.
+
+          | 컴퓨터 | 파일 |
+          |---|---|
+          | 윈도 | `ShortsFactory-버전-win-x64.exe` |
+          | 맥 (M1 이후 애플 칩) | `ShortsFactory-버전-mac-arm64.dmg` |
+          | 리눅스 | `ShortsFactory-버전-linux-x86_64.AppImage` |
+
+          ### 설치할 때
+          - **윈도**: "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누르세요. (서명하지 않은 앱이라 뜨는 안내입니다)
+          - **맥**: 앱을 응용 프로그램 폴더로 옮긴 뒤, 처음 한 번은 **오른쪽 클릭 → 열기**로 여세요.
+          - **리눅스**: 파일 속성에서 실행 권한을 준 뒤 실행하세요.
+
+          ### 처음 쓸 때
+          - 키 없이도 바로 써 볼 수 있습니다: 🛒 쿠팡 자동화 → "키 없이 체험하기", 🎯 주제 영상 → "예시 데이터로 체험"
+          - AI 대본은 메뉴 **파일 → 설정 파일**에 Claude 키를 넣으면 켜집니다 (없으면 기본 틀 대본).
+          - 완성 영상은 `동영상/영상 공장` 폴더에 저장됩니다.
+          NOTES
+          TITLE="영상 공장 ${TAG#shorts-v}"
+          # 웹에서 릴리스를 먼저 만들었으면 그 페이지에 파일만 붙이고 안내문을 채움
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" files/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file notes.md
+          else
+            gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file notes.md
+          fi
