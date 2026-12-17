@@ -99,6 +99,21 @@
   .detail td:first-child { width: 26px; font-weight: 800; }
   .detail td.sec { width: 46px; color: var(--muted); text-align: right; }
   .detail .refs a { color: var(--ink); margin-right: 10px; }
+  .modes { display: flex; gap: 4px; margin-left: 18px; background: #e6e1d6; padding: 3px; border-radius: 10px; }
+  .modes button { background: transparent; color: var(--muted); border: 0; padding: 6px 14px; font-size: 14px; }
+  .modes button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  table.grid { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+  table.grid th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 2px solid var(--ink); }
+  table.grid td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.grid .w { color: #8a6d00; font-size: 12px; }
+  table.grid .e { color: #8f1d1b; font-size: 12px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: #e6e1d6; white-space: nowrap; }
+  .badge.done { background: #e2f3e9; color: #155c37; } .badge.error { background: #fde8e7; color: #8f1d1b; }
+  .badge.run { background: var(--accent2); }
+  .mini { height: 5px; background: #e6e1d6; border-radius: 99px; overflow: hidden; margin-top: 5px; min-width: 70px; }
+  .mini i { display: block; height: 100%; background: var(--accent); }
+  .cols { font-size: 12.5px; color: var(--muted); columns: 2; column-gap: 24px; margin: 10px 0 4px; }
+  .cols div { break-inside: avoid; margin-bottom: 3px; } .cols b { color: var(--ink); }
   .tag { font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--accent2); font-weight: 700; margin-left: 6px; }
 </style>
 </head>
@@ -106,10 +121,11 @@
 <header>
   <h1>🎬 쇼핑 쇼츠 <b>자동 제작기</b></h1>
   <span style="color:var(--muted);font-size:13px">상품 정보 → AI 대본 → AI 음성·자막 → 9:16 쇼츠 영상</span>
+  <div class="modes"><button class="on" data-mode="singleMode">한 개 만들기</button><button data-mode="batchMode">CSV 일괄 제작</button></div>
   <div class="st" id="sysStatus">상태 확인 중…</div>
 </header>
 
-<main>
+<main id="singleMode">
 <div>
   <!-- STEP 1 -->
   <section class="step">
@@ -282,6 +298,93 @@
       <b>만든 영상</b>
       <div id="lib"></div>
     </div>
+  </div>
+</aside>
+</main>
+
+<main id="batchMode" style="display:none">
+<div>
+  <section class="step">
+    <h2><span class="n">1</span>CSV 준비</h2>
+    <p class="hint">엑셀이나 구글 시트에서 상품을 한 줄에 하나씩 적고 CSV로 저장해 올리세요. 엑셀의 "CSV(쉼표로 분리)" 형식도 한글이 깨지지 않게 읽습니다.</p>
+    <a href="/api/batch/template.csv"><button class="ghost">⬇ CSV 양식 내려받기 (예시 3줄 포함)</button></a>
+    <div class="cols">
+      <div><b>상품명</b> 필수 (또는 상품URL)</div>
+      <div><b>가격</b> 예) 29,900원</div>
+      <div><b>특징</b> 여러 개는 | 로 구분</div>
+      <div><b>타깃</b> 예) 자취생</div>
+      <div><b>제휴링크</b> 설명란·댓글에 들어감</div>
+      <div><b>상품URL</b> 비운 칸을 자동으로 채움</div>
+      <div><b>이미지</b> 파일 이름 또는 이미지 주소, | 로 구분</div>
+      <div><b>설명</b> 상세페이지 문구 (선택)</div>
+      <div><b>말투</b> 친근 / 후기 / 홈쇼핑 / 정보</div>
+      <div><b>공식</b> 레퍼런스 공식 이름 (예: 가격 반전)</div>
+      <div><b>공개범위</b> 비공개 / 일부공개 / 공개</div>
+      <div><b>예약공개</b> 예) 2026-12-24 18:00</div>
+    </div>
+    <div class="row">
+      <div><label>CSV 파일 *</label><input type="file" id="bCsv" accept=".csv,text/csv" /></div>
+      <div><label>상품 이미지 파일들 (이미지 열에 적은 파일 이름과 맞춤)</label><input type="file" id="bImages" accept="image/*" multiple /></div>
+    </div>
+    <div class="msg" id="bMsg"></div>
+    <div id="bPreview"></div>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">2</span>공통 설정</h2>
+    <p class="hint">모든 상품에 적용됩니다. CSV에 말투·공식·공개범위를 적은 상품은 그 값이 먼저 적용됩니다.</p>
+    <div class="row3">
+      <div><label>레퍼런스 공식</label><select id="bRef"></select></div>
+      <div><label>기본 말투</label>
+        <select id="bTone"><option value="friendly">친근한 추천</option><option value="review">솔직 후기</option><option value="urgent">홈쇼핑 긴박감</option><option value="info">차분한 정보형</option></select></div>
+      <div><label>목표 길이</label>
+        <select id="bDuration"><option value="20">약 20초</option><option value="30" selected>약 30초</option><option value="45">약 45초</option></select></div>
+    </div>
+    <div class="row3">
+      <div><label>AI 목소리</label><select id="bVoice"></select></div>
+      <div><label>말하기 속도</label><select id="bRate"><option value="+0%">보통</option><option value="+15%" selected>조금 빠르게</option><option value="+30%">빠르게</option></select></div>
+      <div><label>배경음악 (선택)</label><input type="file" id="bBgm" accept="audio/*" /></div>
+    </div>
+    <div class="row">
+      <div><label>유튜브 업로드</label>
+        <select id="bUpload">
+          <option value="none">업로드 안 함 (영상만 만들기)</option>
+          <option value="row">CSV의 공개범위·예약공개 열 따르기</option>
+          <option value="private">모두 비공개로 업로드</option>
+          <option value="unlisted">모두 일부 공개로 업로드</option>
+          <option value="schedule">순서대로 예약 공개 (일정 간격)</option>
+        </select></div>
+      <div id="bSchedule" style="display:none">
+        <label>첫 공개 시각 · 간격</label>
+        <div class="inline">
+          <input type="datetime-local" id="bStart" style="flex:1;padding:9px 12px;border:1px solid var(--line);border-radius:9px;font:inherit" />
+          <select id="bInterval" style="width:120px"><option value="6">6시간마다</option><option value="12">12시간마다</option><option value="24" selected>하루마다</option><option value="48">이틀마다</option></select>
+        </div></div>
+    </div>
+    <div class="checks" id="bUpOpts" style="display:none">
+      <label><input type="checkbox" id="bSynthetic" checked /> "변경되거나 합성된 콘텐츠"로 표시</label>
+      <label><input type="checkbox" id="bComment" checked /> 제휴링크가 있으면 구매 링크 댓글 자동 작성</label>
+    </div>
+    <div class="msg" id="bUpMsg"></div>
+    <div style="margin-top:16px"><button class="big" id="bStartBtn" disabled>🚀 일괄 제작 시작</button></div>
+  </section>
+
+  <section class="step" id="bRunSec" style="display:none">
+    <h2><span class="n">3</span>진행 현황 <span id="bRunTitle" style="font-weight:500;font-size:13px;color:var(--muted)"></span></h2>
+    <div class="bar"><i id="bBar"></i></div>
+    <div class="progress-msg" id="bSummary"></div>
+    <div class="inline" style="margin-top:6px">
+      <button class="ghost" id="bCancel">작업 취소 (진행 중인 상품까지만)</button>
+      <a id="bResult" style="display:none"><button>⬇ 결과 CSV 받기</button></a>
+    </div>
+    <div id="bRows"></div>
+  </section>
+</div>
+
+<aside>
+  <div class="sticky">
+    <div class="phone" id="bPhone">완성된 영상을 누르면<br/>여기서 재생됩니다</div>
+    <div class="lib"><b>최근 일괄 작업</b><div id="bHistory"></div></div>
   </div>
 </aside>
 </main>
@@ -635,6 +738,138 @@ if (qs.get("yt")) {
   history.replaceState(null, "", "/");
 }
 loadYt();
+
+// ================= CSV 일괄 제작 =================
+document.querySelectorAll(".modes button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".modes button").forEach(x => x.classList.toggle("on", x === b));
+  for (const id of ["singleMode", "batchMode"]) $(id).style.display = id === b.dataset.mode ? "" : "none";
+  if (b.dataset.mode === "batchMode") { fillBatchSelects(); loadBatchHistory(); }
+});
+const bState = { products: [], polling: null };
+const STATUS = { waiting: "대기", scraping: "페이지 분석", images: "이미지", script: "대본", render: "영상 제작", upload: "업로드", done: "완료", error: "실패", skipped: "건너뜀" };
+
+function fillBatchSelects() {
+  $("bVoice").innerHTML = $("voice").innerHTML;
+  const cur = $("bRef").value;
+  $("bRef").innerHTML = `<option value="">선택 안 함 (기본 구조)</option>` +
+    `<optgroup label="기본 공식">${refState.presets.map(p => `<option value="${p.id}">${escHtml(p.name)}</option>`).join("")}</optgroup>` +
+    (refState.saved.length ? `<optgroup label="내 공식">${refState.saved.map(p => `<option value="${p.id}">${escHtml(p.name)}</option>`).join("")}</optgroup>` : "");
+  $("bRef").value = cur || refState.selected?.id || "";
+}
+
+async function previewCsv() {
+  msg("bMsg", ""); $("bPreview").innerHTML = ""; $("bStartBtn").disabled = true;
+  if (!$("bCsv").files[0]) return;
+  const fd = new FormData();
+  fd.append("csv", $("bCsv").files[0]);
+  fd.append("imageNames", JSON.stringify([...$("bImages").files].map(f => f.name)));
+  try {
+    const r = await fetch("/api/batch/preview", { method: "POST", body: fd });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    bState.products = j;
+    const ok = j.filter(p => !p.errors).length;
+    $("bPreview").innerHTML = `<table class="grid"><tr><th>행</th><th>상품</th><th>가격</th><th>이미지</th><th>공식 · 업로드</th><th>확인</th></tr>` +
+      j.map(p => `<tr><td>${p.row}</td><td><b>${escHtml(p.name || "(URL에서 가져옴)")}</b>${p.url ? `<br/><span class="w" style="color:var(--muted)">${escHtml(p.url.slice(0, 40))}</span>` : ""}</td>
+        <td>${escHtml(p.price)}</td><td>${p.images.length || (p.url ? "페이지에서" : 0)}</td>
+        <td>${escHtml(([...refState.presets, ...refState.saved].find(x => x.id === p.referenceId)?.name) || "-")}<br/>${escHtml(p.publishAt ? "예약 " + new Date(p.publishAt).toLocaleString("ko-KR") : (p.privacy || ""))}</td>
+        <td>${p.errors ? `<span class="e">✕ ${escHtml(p.errors.join(", "))}</span>` : p.warnings.length ? p.warnings.map(w => `<div class="w">⚠ ${escHtml(w)}</div>`).join("") : "✔"}</td></tr>`).join("") + "</table>";
+    msg("bMsg", `${j.length}개 상품 중 ${ok}개 제작 가능` + (ok < j.length ? " (✕ 표시된 줄은 건너뜁니다)" : ""), ok ? "ok" : "err");
+    $("bStartBtn").disabled = !ok;
+    $("bStartBtn").textContent = `🚀 ${ok}개 일괄 제작 시작`;
+    checkUploadPlan();
+  } catch (e) { msg("bMsg", e.message); }
+}
+$("bCsv").onchange = previewCsv;
+$("bImages").onchange = previewCsv;
+
+function checkUploadPlan() {
+  const mode = $("bUpload").value;
+  $("bSchedule").style.display = mode === "schedule" ? "" : "none";
+  $("bUpOpts").style.display = mode === "none" ? "none" : "";
+  const n = mode === "none" ? 0 : mode === "row" ? bState.products.filter(p => !p.errors && (p.privacy && p.privacy !== "none" || p.publishAt)).length : bState.products.filter(p => !p.errors).length;
+  const warns = [];
+  if (n && !ytState.connected) warns.push("유튜브 계정이 연결되지 않았습니다. '한 개 만들기' 화면의 5단계에서 먼저 연결해 주세요. 지금 시작하면 영상만 만들어집니다.");
+  if (n > 6) warns.push(`${n}개를 업로드합니다. 기본 API 할당량으로는 하루 약 6개까지만 올라가고, 한도를 넘으면 나머지는 '업로드 보류'로 남습니다. 남은 영상은 나중에 개별로 올릴 수 있습니다.`);
+  if (mode === "schedule" && !$("bStart").value) warns.push("첫 공개 시각을 정해 주세요.");
+  msg("bUpMsg", warns.join(" "), "warn");
+}
+$("bUpload").onchange = checkUploadPlan;
+$("bStart").onchange = checkUploadPlan;
+
+$("bStartBtn").onclick = async () => {
+  if ($("bUpload").value === "schedule" && !$("bStart").value) return checkUploadPlan();
+  const fd = new FormData();
+  fd.append("csv", $("bCsv").files[0]);
+  [...$("bImages").files].forEach(f => fd.append("images", f));
+  if ($("bBgm").files[0]) fd.append("bgm", $("bBgm").files[0]);
+  fd.append("settings", JSON.stringify({
+    referenceId: $("bRef").value || undefined, tone: $("bTone").value, duration: $("bDuration").value,
+    voice: $("bVoice").value, rate: $("bRate").value,
+    upload: {
+      mode: $("bUpload").value, startAt: $("bStart").value ? new Date($("bStart").value).toISOString() : undefined,
+      intervalHours: +$("bInterval").value, synthetic: $("bSynthetic").checked, comment: $("bComment").checked,
+    },
+  }));
+  $("bStartBtn").disabled = true; $("bStartBtn").textContent = "파일 올리는 중…";
+  try {
+    const r = await fetch("/api/batch/start", { method: "POST", body: fd });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    watchBatch(j.id);
+  } catch (e) { msg("bMsg", e.message); $("bStartBtn").disabled = false; $("bStartBtn").textContent = "🚀 다시 시작"; }
+};
+
+function watchBatch(id) {
+  clearTimeout(bState.polling);
+  $("bRunSec").style.display = "";
+  $("bRunSec").scrollIntoView({ behavior: "smooth", block: "start" });
+  const tick = async () => {
+    const r = await fetch("/api/batch/" + id);
+    if (!r.ok) return;
+    const b = await r.json();
+    renderBatch(b);
+    if (b.status === "running") bState.polling = setTimeout(tick, 1500);
+    else { $("bStartBtn").disabled = false; $("bStartBtn").textContent = "🚀 일괄 제작 시작"; loadBatchHistory(); loadLib(); }
+  };
+  tick();
+}
+function renderBatch(b) {
+  const total = b.items.length;
+  const done = b.items.filter(i => ["done", "error", "skipped"].includes(i.status)).length;
+  const okN = b.items.filter(i => i.status === "done").length;
+  const upN = b.items.filter(i => i.youtube).length;
+  const pct = Math.round(b.items.reduce((a, i) => a + (["done", "error", "skipped"].includes(i.status) ? 100 : i.progress || 0), 0) / total);
+  $("bBar").style.width = pct + "%";
+  $("bRunTitle").textContent = `#${b.id} · ${new Date(b.createdAt).toLocaleString("ko-KR")}`;
+  const state = { running: "진행 중", done: "모두 끝났습니다", cancelled: "취소됨", interrupted: "서버가 꺼져 중단됨", error: "오류" }[b.status] || b.status;
+  $("bSummary").textContent = `${state} · ${done}/${total} 처리 · 성공 ${okN}개` + (upN ? ` · 업로드 ${upN}개` : "");
+  $("bCancel").style.display = b.status === "running" ? "" : "none";
+  $("bCancel").onclick = async () => { if (confirm("남은 상품을 취소할까요? 지금 만드는 상품은 끝까지 만듭니다.")) await fetch(`/api/batch/${b.id}/cancel`, { method: "POST" }); };
+  $("bResult").style.display = b.resultCsv ? "" : "none";
+  if (b.resultCsv) $("bResult").href = b.resultCsv;
+  $("bRows").innerHTML = `<table class="grid"><tr><th>행</th><th>상품</th><th>상태</th><th>결과</th></tr>` + b.items.map(it => {
+    const cls = it.status === "done" ? "done" : it.status === "error" ? "error" : ["waiting", "skipped"].includes(it.status) ? "" : "run";
+    return `<tr><td>${it.row}</td><td><b>${escHtml(it.name)}</b></td>
+      <td><span class="badge ${cls}">${STATUS[it.status] || it.status}</span>
+        ${cls === "run" ? `<div class="mini"><i style="width:${it.progress || 0}%"></i></div>` : ""}
+        <div style="font-size:12px;color:var(--muted);margin-top:3px">${escHtml(it.message || "")}</div>
+        ${it.warning ? `<div class="w">⚠ ${escHtml(it.warning)}</div>` : ""}</td>
+      <td>${it.video ? `<a href="#" data-v="${it.video}">▶ 영상</a> · <a href="${it.video}" download>받기</a>` : ""}
+        ${it.youtube ? `<br/><a class="yt-link" href="${it.youtube.url}" target="_blank">유튜브</a>${it.youtube.publishAt ? ` <span style="font-size:12px">(${new Date(it.youtube.publishAt).toLocaleString("ko-KR")} 공개)</span>` : ""}` : ""}</td></tr>`;
+  }).join("") + "</table>";
+  $("bRows").querySelectorAll("[data-v]").forEach(a => a.onclick = (e) => {
+    e.preventDefault(); $("bPhone").innerHTML = `<video src="${a.dataset.v}" controls autoplay playsinline></video>`;
+  });
+}
+async function loadBatchHistory() {
+  const list = await (await fetch("/api/batches")).json();
+  $("bHistory").innerHTML = list.map(b => `<a href="#" data-id="${b.id}">#${b.id} · ${new Date(b.createdAt).toLocaleString("ko-KR")} · ${b.done}/${b.total}${b.status === "running" ? ' <span class="tag">진행 중</span>' : ""}</a>`).join("") ||
+    `<div style="font-size:13px;color:var(--muted);padding-top:6px">아직 없음</div>`;
+  $("bHistory").querySelectorAll("a").forEach(a => a.onclick = (e) => { e.preventDefault(); watchBatch(a.dataset.id); });
+  const running = list.find(b => b.status === "running");
+  if (running && $("bRunSec").style.display === "none") watchBatch(running.id);
+}
 </script>
 </body>
 </html>

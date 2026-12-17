@@ -1,0 +1,81 @@
+// 영상 한 편 만들기 / 유튜브 업로드 공통 처리 (단건 화면과 CSV 일괄 처리에서 함께 사용)
+import { mkdir, readFile, writeFile, copyFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { downloadImage } from "./scrape.js";
+import { renderShort } from "./render.js";
+import * as youtube from "./youtube.js";
+
+export const ROOT = resolve(import.meta.dirname, "..");
+export const WORK = resolve(ROOT, "work");
+export const OUTPUT = resolve(ROOT, "output");
+await mkdir(WORK, { recursive: true });
+await mkdir(OUTPUT, { recursive: true });
+
+export function guessExt(url) {
+  const m = String(url).split("?")[0].match(/\.(jpe?g|png|webp|gif)$/i);
+  return m ? "." + m[1].toLowerCase() : ".jpg";
+}
+export function slug(s) {
+  return String(s || "short").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 30);
+}
+
+/** 이미지 URL들을 내려받아 로컬 경로 목록으로 */
+export async function fetchImages(urls, dir, prefix = "remote") {
+  await mkdir(dir, { recursive: true });
+  const out = [];
+  for (const [i, url] of (urls || []).entries()) {
+    try {
+      out.push(await downloadImage(url, join(dir, `${prefix}_${i}${guessExt(url)}`)));
+    } catch (e) {
+      console.warn(e.message);
+    }
+  }
+  return out;
+}
+
+/**
+ * 렌더링 후 output/에 MP4·업로드 문구(.txt)·메타(.json) 저장
+ * @returns {{base:string, video:string, duration:number, warning?:string}}
+ */
+export async function produceShort({ id, jobDir, images, script, product, bgm, voice, rate, onProgress }) {
+  const result = await renderShort({ jobDir, images, script, product, bgm, voice, rate, onProgress });
+  const base = `${new Date().toISOString().slice(0, 10)}_${slug(product?.name)}_${id}`;
+  await copyFile(result.output, join(OUTPUT, base + ".mp4"));
+  const uploadText = `${script.youtubeTitle || ""}\n\n${script.description || ""}\n\n${(script.hashtags || []).join(" ")}\n`;
+  await writeFile(join(OUTPUT, base + ".txt"), uploadText);
+  await writeFile(join(OUTPUT, base + ".json"), JSON.stringify({ product, script }, null, 2));
+  return {
+    base,
+    video: `/output/${encodeURIComponent(base)}.mp4`,
+    duration: result.duration,
+    warning: result.warning,
+  };
+}
+
+/** output/의 영상을 유튜브에 업로드하고 결과를 .json에 기록 */
+export async function uploadToYouTube(base, opts, job = {}) {
+  const metaFile = join(OUTPUT, base + ".json");
+  const meta = existsSync(metaFile) ? JSON.parse(await readFile(metaFile, "utf8")) : {};
+  if (meta.youtube?.id && !opts.force) throw new Error(`이미 업로드된 영상입니다: ${meta.youtube.url}`);
+  const s = meta.script || {};
+  job.message = "유튜브 업로드 중 0%";
+  const result = await youtube.uploadVideo({
+    file: join(OUTPUT, base + ".mp4"),
+    title: opts.title ?? s.youtubeTitle,
+    description: opts.description ?? s.description,
+    hashtags: opts.hashtags ?? s.hashtags,
+    privacy: opts.privacy,
+    publishAt: opts.publishAt,
+    synthetic: opts.synthetic,
+    comment: opts.comment,
+    onProgress: (p) => Object.assign(job, { progress: p, message: `유튜브 업로드 중 ${p}%` }),
+  });
+  meta.youtube = result;
+  await writeFile(metaFile, JSON.stringify(meta, null, 2));
+  return result;
+}
+
+export function affiliateComment(link) {
+  return `👉 구매 링크: ${link}\n이 포스팅은 제휴 마케팅 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.`;
+}

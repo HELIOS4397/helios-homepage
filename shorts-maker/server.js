@@ -1,22 +1,18 @@
 // 쇼핑 쇼츠 자동 제작기 - 로컬 웹 서버
 import express from "express";
 import multer from "multer";
-import { mkdir, readdir, readFile, writeFile, stat } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { join, resolve, extname } from "node:path";
+import { join, extname } from "node:path";
 import { randomUUID } from "node:crypto";
-import { scrapeProduct, downloadImage } from "./lib/scrape.js";
+import { scrapeProduct } from "./lib/scrape.js";
 import { generateScript, hasClaudeCredentials } from "./lib/script.js";
-import { renderShort, FONTS_DIR } from "./lib/render.js";
+import { FONTS_DIR } from "./lib/render.js";
 import { VOICES } from "./lib/tts.js";
 import * as youtube from "./lib/youtube.js";
 import * as refs from "./lib/references.js";
-
-const ROOT = import.meta.dirname;
-const WORK = resolve(ROOT, "work");
-const OUTPUT = resolve(ROOT, "output");
-await mkdir(WORK, { recursive: true });
-await mkdir(OUTPUT, { recursive: true });
+import * as batch from "./lib/batch.js";
+import { ROOT, WORK, OUTPUT, fetchImages, produceShort, uploadToYouTube } from "./lib/pipeline.js";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
@@ -119,16 +115,12 @@ app.post(
 
     try {
       // 업로드 이미지 + URL 이미지(분석 결과에서 선택한 것) 순서대로
-      const images = (req.files?.images || []).map((f) => f.path);
-      for (const [i, url] of (payload.imageUrls || []).entries()) {
-        try {
-          const p = join(jobDir, "uploads", `remote_${i}${guessExt(url)}`);
-          images.push(await downloadImage(url, p));
-        } catch (e) {
-          console.warn(e.message);
-        }
-      }
-      const result = await renderShort({
+      const images = [
+        ...(req.files?.images || []).map((f) => f.path),
+        ...(await fetchImages(payload.imageUrls, join(jobDir, "uploads"))),
+      ];
+      const made = await produceShort({
+        id: jobId,
         jobDir,
         images,
         script: payload.script,
@@ -138,21 +130,8 @@ app.post(
         rate: payload.rate,
         onProgress: (p, m) => Object.assign(job, { progress: p, message: m }),
       });
-
-      const base = `${new Date().toISOString().slice(0, 10)}_${slug(payload.product?.name)}_${jobId}`;
-      const outVideo = join(OUTPUT, base + ".mp4");
-      await writeFile(outVideo, await readFile(result.output));
-      const s = payload.script;
-      const uploadText =
-        `${s.youtubeTitle || ""}\n\n${s.description || ""}\n\n${(s.hashtags || []).join(" ")}\n`;
-      await writeFile(join(OUTPUT, base + ".txt"), uploadText);
-      await writeFile(join(OUTPUT, base + ".json"), JSON.stringify({ product: payload.product, script: s }, null, 2));
-      Object.assign(job, {
-        base,
-        video: `/output/${encodeURIComponent(base)}.mp4`,
-        duration: result.duration,
-        warning: result.warning,
-      });
+      const base = made.base;
+      Object.assign(job, made);
 
       // 완성 후 자동 업로드
       if (payload.autoUpload) {
@@ -169,6 +148,64 @@ app.post(
     }
   }
 );
+
+// ---------- CSV 일괄 제작 ----------
+// multer는 파일 이름을 latin1로 읽으므로 한글 파일명 복원
+const fixName = (n) => {
+  const u = Buffer.from(n, "latin1").toString("utf8");
+  return u.includes("\uFFFD") ? n : u;
+};
+const batchUpload = upload.fields([
+  { name: "csv", maxCount: 1 },
+  { name: "images", maxCount: 300 },
+  { name: "bgm", maxCount: 1 },
+]);
+
+app.get("/api/batch/template.csv", (_req, res) => {
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" + encodeURIComponent("쇼츠_일괄제작_양식.csv"));
+  res.send(batch.TEMPLATE_CSV);
+});
+
+// CSV 미리보기·검증 (이미지는 파일 이름만 받음)
+app.post("/api/batch/preview", batchUpload, async (req, res) => {
+  try {
+    const csv = req.files?.csv?.[0];
+    if (!csv) throw new Error("CSV 파일을 선택해 주세요");
+    const names = JSON.parse(req.body.imageNames || "[]");
+    res.json(await batch.parseProducts(await readFile(csv.path), names));
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.post("/api/batch/start", batchUpload, async (req, res) => {
+  try {
+    const csv = req.files?.csv?.[0];
+    if (!csv) throw new Error("CSV 파일을 선택해 주세요");
+    const images = req.files?.images || [];
+    const files = Object.fromEntries(images.map((f) => [fixName(f.originalname).toLowerCase(), f.path]));
+    const products = await batch.parseProducts(await readFile(csv.path), Object.keys(files));
+    if (!products.length) throw new Error("CSV에 상품이 없습니다");
+    const settings = JSON.parse(req.body.settings || "{}");
+    settings.bgmPath = req.files?.bgm?.[0]?.path;
+    const b = batch.startBatch({ products, files, settings });
+    res.json({ id: b.id });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+app.get("/api/batches", async (_req, res) => res.json(await batch.listBatches()));
+app.get("/api/batch/:id", async (req, res) => {
+  const b = batch.getBatch(req.params.id) || (await batch.loadBatchFromDisk(req.params.id));
+  if (!b) return res.status(404).json({ error: "작업 없음" });
+  res.json(b);
+});
+app.post("/api/batch/:id/cancel", (req, res) => {
+  const b = batch.cancelBatch(req.params.id);
+  res.json({ ok: Boolean(b) });
+});
 
 // ---------- 유튜브 ----------
 app.get("/auth/google", async (_req, res) => {
@@ -211,28 +248,6 @@ app.post("/api/youtube/upload", async (req, res) => {
   }
 });
 
-async function uploadToYouTube(base, opts, job) {
-  const metaFile = join(OUTPUT, base + ".json");
-  const meta = existsSync(metaFile) ? JSON.parse(await readFile(metaFile, "utf8")) : {};
-  if (meta.youtube?.id && !opts.force) throw new Error(`이미 업로드된 영상입니다: ${meta.youtube.url}`);
-  const s = meta.script || {};
-  job.message = "유튜브 업로드 중 0%";
-  const result = await youtube.uploadVideo({
-    file: join(OUTPUT, base + ".mp4"),
-    title: opts.title ?? s.youtubeTitle,
-    description: opts.description ?? s.description,
-    hashtags: opts.hashtags ?? s.hashtags,
-    privacy: opts.privacy,
-    publishAt: opts.publishAt,
-    synthetic: opts.synthetic,
-    comment: opts.comment,
-    onProgress: (p) => Object.assign(job, { progress: p, message: `유튜브 업로드 중 ${p}%` }),
-  });
-  meta.youtube = result;
-  await writeFile(metaFile, JSON.stringify(meta, null, 2));
-  return result;
-}
-
 app.get("/api/jobs/:id", (req, res) => {
   const job = jobs.get(req.params.id);
   if (!job) return res.status(404).json({ error: "작업 없음" });
@@ -255,14 +270,6 @@ app.get("/api/library", async (_req, res) => {
   );
   res.json(items.sort((a, b) => b.mtime - a.mtime));
 });
-
-function guessExt(url) {
-  const m = String(url).split("?")[0].match(/\.(jpe?g|png|webp|gif)$/i);
-  return m ? "." + m[1].toLowerCase() : ".jpg";
-}
-function slug(s) {
-  return String(s || "short").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 30);
-}
 
 const PORT = process.env.PORT || 3939;
 youtube.setRedirectUri(`http://localhost:${PORT}/auth/google/callback`);
