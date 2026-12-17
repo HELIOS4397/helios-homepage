@@ -15,36 +15,38 @@ const RAW_DIR = join(WORK, "office-art-raw");
 const MANIFEST = join(ART_DIR, "manifest.json");
 
 const STYLE =
-  "Polished, cute 2D game art for a cozy office-management game. 3/4 top-down view (camera above and in front, about 45 degrees), " +
-  "soft cel shading, clean dark outlines, warm modern pastel palette, high detail, premium indie-game quality. " +
+  "Crisp retro pixel art sprite for a cozy office-management game (16-bit era look, chunky readable pixels, no anti-aliasing blur). " +
+  "Front-facing 3/4 top-down view. Every shape has a thick dark navy outline (#231E40). Palette: warm peach and terracotta wood (#FFCC92, #97576A), " +
+  "dusty purple (#63588B), cream white (#FFF6E4), mint (#6CF5D3), sky blue (#78BEFF), pink (#FF91AE), gold (#FFD35C). Flat colors with one highlight tone, no gradients. " +
   "One single isolated object, centered, with generous empty margin around it, on a fully transparent background (PNG alpha). " +
   "If transparency is impossible, use one flat solid pure green (#00FF00) background with no shadow, gradient or pattern. " +
   "No text, letters, numbers, logos, watermark, floor tiles or cast floor shadow.";
 
 const ANDROID =
-  "A cute small humanoid android robot character, chibi proportions (head about 40% of total height), standing upright, full body from head to feet, " +
-  "facing the viewer in a slight 3/4 view, friendly pose. Glossy pearl-white shell body with {accent} accent panels on shoulders, chest and boots, " +
-  "a dark glass visor face with two glowing {eye} eyes, small round ear modules, smooth rounded joints.";
+  "A cute boxy little robot character, full body from antenna to feet, standing and facing the viewer. " +
+  "Wide rounded-square head in {accent} with small side ear blocks and a white highlight stripe on top, " +
+  "a dark navy visor screen face with two tall glowing {eye} pixel eyes, cream-white small body with a {accent} chest light, " +
+  "cream-white block arms, short {accent} block legs, and (unless told otherwise) a thin dark antenna with a small {accent} block on top.";
 
 const ROBOTS = {
-  director: { label: "대표", accent: "polished gold", eye: "warm amber", extra: "Leader of the company: small floating gold crown halo above the head, a sleek gold chest emblem, holding a tablet." },
-  planner: { label: "기획팀장", accent: "royal blue", eye: "cyan", extra: "Team leader: wearing a blue headset with a mic and holding a clipboard, a small star badge on the chest." },
-  scout: { label: "상품분석봇", accent: "sky blue", eye: "cyan", extra: "Holding a big magnifying glass, a small shopping bag icon hologram near the hand." },
-  analyst: { label: "트렌드분석봇", accent: "violet purple", eye: "lavender", extra: "A small floating holographic bar chart with an upward arrow next to one hand." },
-  writer: { label: "대본작가봇", accent: "rose pink", eye: "pink", extra: "Holding a big pencil and an open notebook, a tiny beret." },
-  producer: { label: "제작팀장", accent: "tangerine orange", eye: "cyan", extra: "Team leader: film director style, wearing a small orange cap and holding a megaphone, a small star badge on the chest." },
-  painter: { label: "이미지봇", accent: "coral magenta", eye: "mint green", extra: "Wearing an artist beret, holding a paintbrush and a color palette." },
-  voice: { label: "성우봇", accent: "sunny yellow", eye: "yellow", extra: "Wearing big studio headphones, holding a vintage microphone." },
-  editor: { label: "편집봇", accent: "tomato red", eye: "soft red", extra: "Holding a film clapperboard, a small film-reel shoulder decoration." },
-  publisher: { label: "배포팀장", accent: "emerald green", eye: "cyan", extra: "Team leader: holding a paper airplane, a small rocket badge on the chest, a green scarf." },
-  yt: { label: "유튜브봇", accent: "bright red", eye: "light red", extra: "Carrying a compact video camera on the shoulder." },
-  ig: { label: "인스타봇", accent: "magenta-to-orange gradient", eye: "pink", extra: "Holding a smartphone up taking a photo, a small camera icon hologram (generic, not a brand logo)." },
-  tt: { label: "틱톡봇", accent: "cyan and hot pink", eye: "cyan", extra: "Wearing DJ headphones around the neck, a floating music note hologram." },
+  director: { label: "대표", accent: "gold (#FFD35C)", eye: "pale mint (#A3FFF6)", extra: "Leader of the company: a small gold pixel crown with a pink gem on top of the head, no antenna." },
+  planner: { label: "기획팀장", accent: "sky blue (#78BEFF)", eye: "pale mint (#A3FFF6)", extra: "Team leader, no antenna: dark headset with a small mic, gold chest light, holding a clipboard." },
+  scout: { label: "상품분석봇", accent: "light cyan (#8FE3FF)", eye: "pale mint (#A3FFF6)", extra: "Holding a big magnifying glass, a small shopping bag icon hologram near the hand." },
+  analyst: { label: "트렌드분석봇", accent: "lavender (#BF9AFF)", eye: "pale mint (#A3FFF6)", extra: "A small floating holographic bar chart with an upward arrow next to one hand." },
+  writer: { label: "대본작가봇", accent: "mint (#6CF5D3)", eye: "pale mint (#A3FFF6)", extra: "Holding a big pencil and an open notebook, a tiny beret." },
+  producer: { label: "제작팀장", accent: "orange (#FFA25C)", eye: "pale mint (#A3FFF6)", extra: "Team leader, no antenna: dark headset with a small mic, gold chest light, holding a megaphone." },
+  painter: { label: "이미지봇", accent: "lime (#C8F27A)", eye: "pale mint (#A3FFF6)", extra: "Wearing an artist beret, holding a paintbrush and a color palette." },
+  voice: { label: "성우봇", accent: "pink (#FF91AE)", eye: "pale mint (#A3FFF6)", extra: "Wearing big studio headphones, holding a vintage microphone." },
+  editor: { label: "편집봇", accent: "coral red (#FF7B6B)", eye: "pale mint (#A3FFF6)", extra: "Holding a film clapperboard, a small film-reel shoulder decoration." },
+  publisher: { label: "배포팀장", accent: "emerald mint (#4FE0A8)", eye: "pale mint (#A3FFF6)", extra: "Team leader, no antenna: dark headset with a small mic, gold chest light, holding a paper airplane." },
+  yt: { label: "유튜브봇", accent: "red (#FF6A7A)", eye: "pale mint (#A3FFF6)", extra: "Carrying a compact video camera on the shoulder." },
+  ig: { label: "인스타봇", accent: "bubblegum pink (#FF9EE0)", eye: "pale mint (#A3FFF6)", extra: "Holding a smartphone up taking a photo, a small camera icon hologram (generic, not a brand logo)." },
+  tt: { label: "틱톡봇", accent: "aqua (#7FF0F0)", eye: "pale mint (#A3FFF6)", extra: "Wearing DJ headphones around the neck, a floating music note hologram." },
 };
 
 const PROPS = {
-  desk: { label: "책상", box: [112, 84], prompt: "A modern light-oak office desk, wide (about 3 times wider than deep), with one computer monitor showing a dark screen facing the viewer, a keyboard, a coffee mug, a tiny potted succulent and a few papers. No chair." },
-  desk_director: { label: "대표 책상", box: [120, 92], prompt: "A large executive walnut desk, wide, with two monitors facing the viewer, a brass desk lamp, a small golden trophy and a blank nameplate. No chair." },
+  desk: { label: "책상", box: [112, 84], prompt: "A pixel-art peach wooden office desk with a mauve front panel, wide (about 3 times wider than deep), with one computer monitor showing a dark screen facing the viewer, a keyboard, a coffee mug, a tiny potted succulent and a few papers. No chair." },
+  desk_director: { label: "대표 책상", box: [120, 92], prompt: "A large dark plum wooden executive desk with a gold trim, wide, with two monitors facing the viewer, a brass desk lamp, a small golden trophy and a blank nameplate. No chair." },
   table: { label: "회의 테이블", box: [200, 100], prompt: "A long rounded rectangular meeting table (about 3 times longer than wide) in light wood, with 8 modern office chairs around it, two laptops, notebooks and coffee cups on top." },
   sofa: { label: "소파", box: [104, 60], prompt: "A comfy modern two-seat lavender sofa with soft cushions and a knitted throw blanket." },
   coffee: { label: "커피바", box: [104, 76], prompt: "A small office coffee bar counter with an espresso machine, a stack of cups, a jar of cookies and a small potted plant." },
@@ -60,7 +62,7 @@ export const ASSETS = [
     kind: "robot",
     label: r.label,
     box: [56, 64],
-    prompt: `${ANDROID.replace("{accent}", r.accent).replace("{eye}", r.eye)} ${r.extra}\n${STYLE}`,
+    prompt: `${ANDROID.replaceAll("{accent}", r.accent).replaceAll("{eye}", r.eye)} ${r.extra}\n${STYLE}`,
   })),
   ...Object.entries(PROPS).map(([id, p]) => ({ id: `prop_${id}`, kind: "prop", label: p.label, box: p.box, prompt: `${p.prompt}\n${STYLE}` })),
 ];
