@@ -1,6 +1,6 @@
 // FFmpeg 렌더링: 장면별(이미지 + 줌 효과 + 나레이션) 클립 → 이어붙이기 → 자막(ASS)·BGM 합성 → 1080x1920 MP4
 import { spawn } from "node:child_process";
-import { writeFile, mkdir, copyFile } from "node:fs/promises";
+import { writeFile, mkdir, copyFile, readdir, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { synthesize, estimateSeconds } from "./tts.js";
@@ -8,7 +8,21 @@ import { synthesize, estimateSeconds } from "./tts.js";
 const W = 1080;
 const H = 1920;
 const FPS = 30;
-export const FONTS_DIR = resolve(import.meta.dirname, "..", "fonts");
+import { FONTS_DIR, FFMPEG, FFPROBE } from "./paths.js";
+export { FONTS_DIR };
+
+// 자막 필터에는 상대 경로만 안전하게 넘길 수 있음 (Windows 드라이브 문자·공백·한글 경로 문제)
+// → 글꼴을 작업 폴더 옆(work/_fonts)에 한 번 복사해 두고 그 상대 경로를 씀
+async function localFonts(jobDir) {
+  const dir = join(jobDir, "..", "_fonts");
+  if (!existsSync(dir)) await mkdir(dir, { recursive: true });
+  for (const f of await readdir(FONTS_DIR).catch(() => [])) {
+    if (!/\.(ttf|otf)$/i.test(f)) continue;
+    const dest = join(dir, f);
+    if (!existsSync(dest) || (await stat(dest)).size !== (await stat(join(FONTS_DIR, f))).size) await copyFile(join(FONTS_DIR, f), dest);
+  }
+  return dir;
+}
 
 export function run(cmd, args, { cwd } = {}) {
   return new Promise((res, rej) => {
@@ -25,7 +39,7 @@ export function run(cmd, args, { cwd } = {}) {
 }
 
 async function probeDuration(file) {
-  const out = await run("ffprobe", [
+  const out = await run(FFPROBE, [
     "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file,
   ]);
   return parseFloat(out) || 0;
@@ -82,14 +96,14 @@ export async function renderShort(opts) {
   const listFile = join(jobDir, "list.txt");
   await writeFile(listFile, timeline.map((t) => `file '${t.clip.replace(/'/g, "'\\''")}'`).join("\n"));
   const joined = join(jobDir, "joined.mp4");
-  await run("ffmpeg", ["-y", "-f", "concat", "-safe", "0", "-i", listFile, "-c", "copy", joined]);
+  await run(FFMPEG, ["-y", "-f", "concat", "-safe", "0", "-i", listFile, "-c", "copy", joined]);
 
   // 3) 자막 + BGM 최종 합성
   onProgress(88, "자막·배경음악 합성 중");
   const ass = buildASS({ timeline, hook: script.hook || product.name || "", price: product.price });
   await writeFile(join(jobDir, "subs.ass"), ass);
 
-  const fontsRel = relative(jobDir, FONTS_DIR).split("\\").join("/");
+  const fontsRel = relative(jobDir, await localFonts(jobDir)).split("\\").join("/");
   const args = ["-y", "-i", "joined.mp4"];
   let filter = `[0:v]subtitles=subs.ass:fontsdir=${fontsRel}[v]`;
   let amap = "0:a";
@@ -105,7 +119,7 @@ export async function renderShort(opts) {
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
     "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-shortest", "final.mp4"
   );
-  await run("ffmpeg", args, { cwd: jobDir });
+  await run(FFMPEG, args, { cwd: jobDir });
 
   const duration = timeline.reduce((a, t) => a + t.dur, 0);
   onProgress(100, "완료");
@@ -138,7 +152,7 @@ export async function renderSceneClip({ img, audio, dur, out, zoomIn }) {
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", String(FPS),
     "-c:a", "aac", "-b:a", "160k", "-ar", "44100", out
   );
-  await run("ffmpeg", args);
+  await run(FFMPEG, args);
 }
 
 // ---------- 자막(ASS) ----------

@@ -8,9 +8,8 @@ import * as youtube from "./youtube.js";
 import * as instagram from "./instagram.js";
 import * as tiktok from "./tiktok.js";
 
-export const ROOT = resolve(import.meta.dirname, "..");
-export const WORK = resolve(ROOT, "work");
-export const OUTPUT = resolve(ROOT, "output");
+export { ROOT, WORK, OUTPUT } from "./paths.js";
+import { WORK, OUTPUT } from "./paths.js";
 await mkdir(WORK, { recursive: true });
 await mkdir(OUTPUT, { recursive: true });
 

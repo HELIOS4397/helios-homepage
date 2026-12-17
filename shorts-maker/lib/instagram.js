@@ -8,7 +8,7 @@ import { readFile, writeFile, mkdir, rm, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-const CRED_DIR = resolve(import.meta.dirname, "..", "credentials");
+import { CRED_DIR } from "./paths.js";
 const FILE = join(CRED_DIR, "instagram.json");
 const VERSION = process.env.META_GRAPH_VERSION || "v23.0";
 const GRAPH = process.env.META_GRAPH_BASE || `https://graph.facebook.com/${VERSION}`; // 테스트용 덮어쓰기 가능

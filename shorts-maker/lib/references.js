@@ -12,7 +12,7 @@ import { join, resolve } from "node:path";
 import { getReadClient } from "./youtube.js";
 import { hasClaudeCredentials } from "./script.js";
 
-const REF_DIR = resolve(import.meta.dirname, "..", "references");
+import { REF_DIR } from "./paths.js";
 
 // ---------------- 기본 공식 ----------------
 export const PRESETS = [

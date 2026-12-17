@@ -6,11 +6,11 @@
 import { mkdir, readFile, writeFile, rm, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, WORK } from "./pipeline.js";
+import { WORK, ART_DIR } from "./paths.js";
 import { generate } from "./imagegen.js";
 import { processSprite } from "./sprite.js";
 
-export const ART_DIR = join(ROOT, "office-art");
+export { ART_DIR };
 const RAW_DIR = join(WORK, "office-art-raw");
 const MANIFEST = join(ART_DIR, "manifest.json");
 

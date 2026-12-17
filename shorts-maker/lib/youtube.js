@@ -4,7 +4,7 @@ import { createReadStream, existsSync } from "node:fs";
 import { readFile, writeFile, mkdir, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
-const CRED_DIR = resolve(import.meta.dirname, "..", "credentials");
+import { CRED_DIR } from "./paths.js";
 const CLIENT_FILE = join(CRED_DIR, "client_secret.json");
 const TOKEN_FILE = join(CRED_DIR, "youtube-token.json");
 const SCOPES = [

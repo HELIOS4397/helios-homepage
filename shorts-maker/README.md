@@ -16,7 +16,41 @@
 | 6. 업로드 | `output/`에 MP4·업로드 문구·대본 저장. 유튜브에 바로/자동/예약 업로드, 구매 링크 댓글 자동 작성, AI 합성 콘텐츠 표시 | YouTube Data API v3 |
 | 7. 릴스·틱톡 | 같은 영상을 인스타그램 릴스로 게시하고 틱톡에 초안 또는 바로 게시. 캡션은 플랫폼에 맞게 자동 변환 | Instagram Graph API, TikTok Content Posting API |
 
-## 설치
+## 💻 데스크톱 앱으로 쓰기 (설치 파일)
+
+Node.js나 FFmpeg를 따로 설치하지 않고, 프로그램처럼 내려받아 실행할 수 있습니다. FFmpeg와 한글 폰트가 앱 안에 들어 있습니다.
+
+**내려받기**
+- **Releases**(누구나): 저장소의 Releases에서 최신 `쇼츠 공장` 버전의 파일을 받습니다.
+  - Windows: `ShortsFactory-Setup-…-win-x64.exe`
+  - Mac (Apple Silicon): `ShortsFactory-…-mac-arm64.dmg`
+  - Linux: `ShortsFactory-…-linux-x86_64.AppImage`
+- **Actions**(GitHub 로그인 필요): Actions → `쇼츠 공장 데스크톱 앱` → 최근 실행 → 아래쪽 Artifacts에서 내려받습니다. 압축을 풀면 설치 파일이 있습니다.
+
+**처음 실행할 때 (서명되지 않은 앱이라 경고가 나옵니다)**
+- Windows: "Windows의 PC 보호" 창에서 **추가 정보 → 실행**을 누릅니다.
+- Mac: dmg에서 앱을 응용 프로그램으로 끌어 놓은 뒤, 처음에는 **우클릭 → 열기**로 엽니다. "손상되었다"고 나오면 터미널에서 `xattr -cr /Applications/ShortsFactory.app`을 실행합니다.
+- Linux: `chmod +x ShortsFactory-*.AppImage` 후 실행합니다.
+
+**어디에 저장되나요?**
+- 완성 영상: `동영상(Videos)/쇼츠 공장` 폴더
+- 작업 파일·플랫폼 연결 정보·설정: 메뉴 **파일 → 데이터 폴더 열기** (Windows `%APPDATA%\ShortsFactory`, Mac `~/Library/Application Support/ShortsFactory`)
+- **AI 대본 키:** 메뉴 **파일 → 설정 파일(.env) 열기** → `ANTHROPIC_API_KEY=` 줄의 `#`을 지우고 키를 넣은 뒤 앱을 다시 시작합니다. `ant auth login`으로 로그인해 둔 경우는 그대로 쓰입니다.
+- **ChatGPT 이미지·사무실 꾸미기:** Codex CLI는 앱에 들어 있지 않습니다. 설치하고 로그인(`npm i -g @openai/codex`, `codex login`)하면 앱이 찾아서 씁니다.
+- **유튜브·틱톡 연결:** 로그인 화면은 기본 브라우저에서 열립니다. 연결을 마치고 앱으로 돌아오면 새로고침됩니다.
+- 앱은 내부에서 `http://localhost:3939`를 씁니다. 개발용 `npm start`와 동시에 켜면 이미 켜진 쪽 서버를 사용합니다.
+
+**직접 빌드하기**
+```bash
+npm install
+npm run desktop      # 개발용으로 창 띄우기
+npm run dist:win     # Windows 설치 파일 (dist/)
+npm run dist:mac     # Mac dmg (Mac에서)
+npm run dist:linux   # Linux AppImage
+```
+새 버전 배포: `package.json`의 version을 올리고 `shorts-v1.0.1` 같은 태그를 올리면, GitHub Actions가 세 운영체제용 파일을 만들어 Releases에 올립니다.
+
+## 설치 (개발용 · 직접 실행)
 
 필요한 것: **Node.js 22 이상**, **FFmpeg** (`ffmpeg`, `ffprobe`가 PATH에 있어야 함)
 
@@ -227,7 +261,11 @@ shorts-maker/
 ├─ lib/batch.js       # CSV 일괄 제작
 ├─ public/index.html  # 웹 UI
 ├─ public/office.html # AI 오피스 (도트 사무실, 로봇 에이전트, 말풍선 실행창, 꾸미기)
+├─ desktop/main.cjs   # 데스크톱 앱(Electron): 서버 실행 + 창, 데이터·영상 폴더, 메뉴
+├─ lib/paths.js       # 데이터·영상·글꼴·FFmpeg 위치, 설정 파일(.env) 읽기
+├─ build/icon.png     # 앱 아이콘 (npm run icon)
 ├─ scripts/fetch-fonts.js
+├─ scripts/smoke.js   # npm test: FFmpeg 자막 지원 · 서버 점검
 ├─ scripts/office-art.js # npm run office-art
 ├─ office-art/        # ChatGPT가 그린 사무실 그림 (없으면 기본 그림)
 ├─ fonts/             # Noto Sans KR (npm install 시 자동 다운로드)

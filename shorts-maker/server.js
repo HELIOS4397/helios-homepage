@@ -1,4 +1,5 @@
 // 쇼핑 쇼츠 자동 제작기 - 로컬 웹 서버
+import { DATA_DIR } from "./lib/paths.js"; // 가장 먼저: .env 읽기
 import express from "express";
 import multer from "multer";
 import { mkdir, readdir, readFile, stat } from "node:fs/promises";

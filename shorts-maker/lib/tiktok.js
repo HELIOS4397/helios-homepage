@@ -9,7 +9,7 @@ import { open, readFile, writeFile, mkdir, rm, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-const CRED_DIR = resolve(import.meta.dirname, "..", "credentials");
+import { CRED_DIR } from "./paths.js";
 const APP_FILE = join(CRED_DIR, "tiktok-app.json");
 const TOKEN_FILE = join(CRED_DIR, "tiktok-token.json");
 const API = process.env.TIKTOK_API_BASE || "https://open.tiktokapis.com"; // 테스트용 덮어쓰기 가능

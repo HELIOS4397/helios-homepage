@@ -1,4 +1,5 @@
 // AI가 만든 그림을 게임용 스프라이트로 다듬기
+import { FFMPEG } from "./paths.js";
 //  1) 배경이 투명하지 않으면 테두리 색(단색·그라데이션·체크무늬)을 찾아 지움
 //  2) 빈 여백을 잘라냄
 //  3) 원하는 크기로 부드럽게 축소 (알파를 고려한 면적 평균 → 가장자리 번짐 없음)
@@ -11,7 +12,7 @@ async function decode(file) {
   if (buf[0] === 0x89 && buf[1] === 0x50) return PNG.sync.read(buf);
   // JPEG/WEBP 등은 ffmpeg로 PNG 변환
   const out = await new Promise((resolve, reject) => {
-    const p = spawn("ffmpeg", ["-v", "error", "-i", file, "-f", "image2pipe", "-vcodec", "png", "-"]);
+    const p = spawn(FFMPEG, ["-v", "error", "-i", file, "-f", "image2pipe", "-vcodec", "png", "-"]);
     const chunks = [];
     p.stdout.on("data", (d) => chunks.push(d));
     p.on("error", reject);
