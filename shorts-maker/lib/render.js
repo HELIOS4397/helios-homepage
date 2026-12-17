@@ -5,8 +5,8 @@ import { existsSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { synthesize, estimateSeconds } from "./tts.js";
 
-const W = 1080;
-const H = 1920;
+// 세로(쇼츠) 1080x1920, 가로(롱폼) 1920x1080
+export const SIZES = { vertical: [1080, 1920], landscape: [1920, 1080] };
 const FPS = 30;
 import { FONTS_DIR, FFMPEG, FFPROBE } from "./paths.js";
 export { FONTS_DIR };
@@ -58,6 +58,9 @@ async function probeDuration(file) {
  */
 export async function renderShort(opts) {
   const { jobDir, images, script, product = {}, bgm, voice, rate, onProgress = () => {} } = opts;
+  const layout = script?.format === "long" ? "landscape" : "vertical";
+  const [W, H] = SIZES[layout];
+  const card = script?.visual === "card"; // 글자 카드: 배경을 화면 가득, 자막을 가운데 크게
   if (!images.length) throw new Error("이미지가 최소 1장 필요합니다");
   if (!script?.scenes?.length) throw new Error("대본 장면이 없습니다");
   await mkdir(jobDir, { recursive: true });
@@ -87,7 +90,7 @@ export async function renderShort(opts) {
     const dur = +(hasVoice ? audioDur + 0.35 : estimateSeconds(s.narration)).toFixed(2);
     const img = images[Math.min(images.length - 1, Math.max(0, s.imageIndex ?? i % images.length))];
     const clip = join(jobDir, `clip_${i}.mp4`);
-    await renderSceneClip({ img, audio: hasVoice ? audioPath : null, dur, out: clip, zoomIn: i % 2 === 0 });
+    await renderSceneClip({ img, audio: hasVoice ? audioPath : null, dur, out: clip, zoomIn: i % 2 === 0, W, H, fill: card });
     timeline.push({ ...s, dur, clip });
   }
 
@@ -100,7 +103,7 @@ export async function renderShort(opts) {
 
   // 3) 자막 + BGM 최종 합성
   onProgress(88, "자막·배경음악 합성 중");
-  const ass = buildASS({ timeline, hook: script.hook || product.name || "", price: product.price });
+  const ass = buildASS({ timeline, hook: script.hook || product.name || "", price: product.price, W, H, layout, card });
   await writeFile(join(jobDir, "subs.ass"), ass);
 
   const fontsRel = relative(jobDir, await localFonts(jobDir)).split("\\").join("/");
@@ -132,16 +135,21 @@ export async function renderShort(opts) {
   };
 }
 
-export async function renderSceneClip({ img, audio, dur, out, zoomIn }) {
+export async function renderSceneClip({ img, audio, dur, out, zoomIn, W = 1080, H = 1920, fill = false }) {
   const frames = Math.ceil(dur * FPS);
   // 1.5배 해상도로 합성 후 zoompan으로 축소 → 줌 떨림 감소
   const SW = W * 1.5;
   const SH = H * 1.5;
   const z = zoomIn ? `min(1+0.10*on/${frames},1.10)` : `max(1.10-0.10*on/${frames},1.0)`;
-  const vf =
-    `[0:v]scale=${SW}:${SH}:force_original_aspect_ratio=increase,crop=${SW}:${SH},boxblur=40:3,eq=brightness=-0.18[bg];` +
-    `[0:v]scale=${Math.round(SW * 0.92)}:${Math.round(SH * 0.62)}:force_original_aspect_ratio=decrease[fg];` +
-    `[bg][fg]overlay=(W-w)/2:(H-h)/2-${Math.round(SH * 0.02)},` +
+  const landscape = W > H;
+  // 세로: 가운데 62% 높이에 원본, 가로: 화면의 88%에 원본 (나머지는 흐린 배경)
+  const [fw, fh] = landscape ? [0.88, 0.8] : [0.92, 0.62];
+  const vf = fill
+    ? `[0:v]scale=${SW}:${SH}:force_original_aspect_ratio=increase,crop=${SW}:${SH},` +
+      `zoompan=z='${z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${W}x${H}:fps=${FPS},format=yuv420p[v]`
+    : `[0:v]scale=${SW}:${SH}:force_original_aspect_ratio=increase,crop=${SW}:${SH},boxblur=40:3,eq=brightness=-0.18[bg];` +
+    `[0:v]scale=${Math.round(SW * fw)}:${Math.round(SH * fh)}:force_original_aspect_ratio=decrease[fg];` +
+    `[bg][fg]overlay=(W-w)/2:(H-h)/2-${Math.round(SH * (landscape ? 0.04 : 0.02))},` +
     `zoompan=z='${z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${W}x${H}:fps=${FPS},format=yuv420p[v]`;
   const args = ["-y", "-i", img];
   if (audio) args.push("-i", audio);
@@ -184,7 +192,7 @@ function chunkNarration(text, maxLen = 16) {
   return chunks;
 }
 
-export function buildASS({ timeline, hook, price }) {
+export function buildASS({ timeline, hook, price, W = 1080, H = 1920, layout = "vertical", card = false }) {
   const total = timeline.reduce((a, t) => a + t.dur, 0);
   const font = "Noto Sans KR";
   // 색상: &HAABBGGRR
@@ -197,16 +205,22 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Hook,${font},92,&H00FFFFFF,&H00FFFFFF,&H002E2EE8,&H00000000,1,0,0,0,100,100,0,0,3,18,0,8,60,60,170,1
-Style: Price,${font},62,&H00111111,&H00111111,&H0000E5FF,&H00000000,1,0,0,0,100,100,0,0,3,14,0,8,60,60,330,1
-Style: Caption,${font},96,&H0000E5FF,&H0000E5FF,&H00000000,&H96000000,1,0,0,0,100,100,0,0,1,8,4,2,60,60,520,1
-Style: Sub,${font},62,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,6,2,2,70,70,260,1
+${STYLES[layout + (card ? "Card" : "")](font)}
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 `;
   const ev = [];
-  if (hook) ev.push(`Dialogue: 2,${ts(0)},${ts(total)},Hook,,0,0,0,,${esc(hook)}`);
+  // 롱폼은 제목을 처음 몇 초만, 이후엔 장(章) 이름을 왼쪽 위에 작게
+  const hookEnd = layout === "landscape" ? Math.min(total, timeline[0]?.dur || 5) : total;
+  if (hook) ev.push(`Dialogue: 2,${ts(0)},${ts(hookEnd)},Hook,,0,0,0,,${esc(hook)}`);
+  if (layout === "landscape") {
+    let c0 = 0;
+    for (const s of timeline) {
+      if (s.chapter && c0 >= hookEnd - 0.01) ev.push(`Dialogue: 2,${ts(c0)},${ts(c0 + s.dur)},Chapter,,0,0,0,,${esc(s.chapter)}`);
+      c0 += s.dur;
+    }
+  }
   if (price) ev.push(`Dialogue: 2,${ts(0)},${ts(total)},Price,,0,0,0,,${esc(price)}`);
 
   let t0 = 0;
@@ -218,7 +232,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         `Dialogue: 1,${ts(start)},${ts(end)},Caption,,0,0,0,,{\\fscx70\\fscy70\\t(0,140,\\fscx100\\fscy100)}${esc(s.caption)}`
       );
     }
-    const chunks = chunkNarration(s.narration);
+    const chunks = chunkNarration(s.narration, layout === "landscape" ? 30 : 16);
     const totalChars = chunks.reduce((a, c) => a + c.length, 0) || 1;
     const speak = Math.max(0.5, s.dur - 0.35);
     let c0 = start;
@@ -231,3 +245,25 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   }
   return header + ev.join("\n") + "\n";
 }
+
+// 자막 스타일 (색상: &HAABBGGRR)
+const STYLES = {
+  vertical: (f) => `Style: Hook,${f},92,&H00FFFFFF,&H00FFFFFF,&H002E2EE8,&H00000000,1,0,0,0,100,100,0,0,3,18,0,8,60,60,170,1
+Style: Price,${f},62,&H00111111,&H00111111,&H0000E5FF,&H00000000,1,0,0,0,100,100,0,0,3,14,0,8,60,60,330,1
+Style: Caption,${f},96,&H0000E5FF,&H0000E5FF,&H00000000,&H96000000,1,0,0,0,100,100,0,0,1,8,4,2,60,60,520,1
+Style: Sub,${f},62,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,6,2,2,70,70,260,1`,
+  verticalCard: (f) => `Style: Hook,${f},84,&H00FFFFFF,&H00FFFFFF,&H00402E23,&H00000000,1,0,0,0,100,100,0,0,3,18,0,8,60,60,170,1
+Style: Price,${f},62,&H00111111,&H00111111,&H0000E5FF,&H00000000,1,0,0,0,100,100,0,0,3,14,0,8,60,60,330,1
+Style: Caption,${f},120,&H00FFFFFF,&H00FFFFFF,&H00402E23,&H64000000,1,0,0,0,100,100,0,0,1,10,5,5,80,80,0,1
+Style: Sub,${f},62,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,6,2,2,70,70,260,1`,
+  landscape: (f) => `Style: Hook,${f},76,&H00FFFFFF,&H00FFFFFF,&H002E2EE8,&H00000000,1,0,0,0,100,100,0,0,3,16,0,8,80,80,70,1
+Style: Chapter,${f},40,&H00FFFFFF,&H00FFFFFF,&H00402E23,&H00000000,1,0,0,0,100,100,0,0,3,12,0,7,50,50,40,1
+Style: Price,${f},44,&H00111111,&H00111111,&H0000E5FF,&H00000000,1,0,0,0,100,100,0,0,3,10,0,9,50,50,40,1
+Style: Caption,${f},64,&H0000E5FF,&H0000E5FF,&H00000000,&H96000000,1,0,0,0,100,100,0,0,1,6,3,2,80,80,190,1
+Style: Sub,${f},50,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,5,2,2,120,120,70,1`,
+  landscapeCard: (f) => `Style: Hook,${f},76,&H00FFFFFF,&H00FFFFFF,&H00402E23,&H00000000,1,0,0,0,100,100,0,0,3,16,0,8,80,80,70,1
+Style: Chapter,${f},40,&H00FFFFFF,&H00FFFFFF,&H00402E23,&H00000000,1,0,0,0,100,100,0,0,3,12,0,7,50,50,40,1
+Style: Price,${f},44,&H00111111,&H00111111,&H0000E5FF,&H00000000,1,0,0,0,100,100,0,0,3,10,0,9,50,50,40,1
+Style: Caption,${f},104,&H00FFFFFF,&H00FFFFFF,&H00402E23,&H64000000,1,0,0,0,100,100,0,0,1,9,4,5,160,160,0,1
+Style: Sub,${f},50,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,5,2,2,120,120,70,1`,
+};

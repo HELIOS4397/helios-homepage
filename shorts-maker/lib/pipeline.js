@@ -71,6 +71,8 @@ export async function uploadToYouTube(base, opts, job = {}) {
     publishAt: opts.publishAt,
     synthetic: opts.synthetic,
     comment: opts.comment,
+    shorts: s.format !== "long",
+    categoryId: s.format === "long" || s.kind === "topic" ? opts.categoryId || "22" : opts.categoryId,
     onProgress: (p) => Object.assign(job, { progress: p, message: `유튜브 업로드 중 ${p}%` }),
   });
   meta.youtube = result;

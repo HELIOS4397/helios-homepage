@@ -158,6 +158,27 @@
   table.cp .score { font-weight: 800; font-size: 15px; }
   .plan { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 13px; background: #fff; }
   .plan b.h { background: var(--accent2); padding: 0 4px; }
+  .tp-rec { background: #fff9d6; border: 2px solid var(--ink); border-radius: 12px; padding: 12px 16px; font-size: 13px; line-height: 1.7; }
+  .tp-rec .big { font-size: 17px; margin-bottom: 4px; }
+  .tp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 1100px) { .tp-cols { grid-template-columns: 1fr; } }
+  .tp-cols h3 { margin: 6px 0; font-size: 15px; }
+  .tp-vid { display: grid; grid-template-columns: 96px 1fr; gap: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; cursor: pointer; background: #fff; font-size: 13px; }
+  .tp-vid.on { border: 2px solid var(--ink); background: #fff9d6; }
+  .tp-vid img, .tp-vid .noimg { width: 96px; height: 54px; object-fit: cover; border-radius: 6px; background: #e6e1d6; display: grid; place-items: center; color: var(--muted); font-size: 12px; }
+  .tp-vid .m, #tpScenes .m, .tp-plan .m { color: var(--muted); font-size: 12px; }
+  .tp-vid .v { color: var(--ink); } .tp-vid .hot { color: var(--accent); font-weight: 700; }
+  .tp-format { display: flex; gap: 10px; margin: 6px 0 4px; }
+  .tp-format label { flex: 1; margin: 0; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; background: #fff; font-weight: 500; }
+  .tp-format label:has(input:checked) { border: 2px solid var(--ink); background: var(--accent2); }
+  .tp-format span { color: var(--muted); font-size: 12px; margin-left: 4px; }
+  .tp-plan { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 13px; line-height: 1.7; }
+  .tp-ch { font-weight: 800; font-size: 13px; margin: 12px 0 4px; padding: 2px 8px; background: var(--ink); color: #fff; display: inline-block; border-radius: 6px; }
+  .tp-scene { display: grid; grid-template-columns: 26px 1fr 170px; gap: 6px; align-items: start; margin-bottom: 6px; }
+  .tp-scene .no { font-size: 12px; color: var(--muted); padding-top: 10px; text-align: right; }
+  .tp-scene textarea { font-size: 13px; padding: 7px 9px; }
+  .tp-scene input { font-size: 13px; padding: 7px 9px !important; }
+  .phone.land { aspect-ratio: 16/9; border-radius: 12px; }
   .tag { font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--accent2); font-weight: 700; margin-left: 6px; }
 </style>
 </head>
@@ -165,7 +186,7 @@
 <header>
   <h1>🎬 쇼핑 쇼츠 <b>자동 제작기</b></h1>
   <span style="color:var(--muted);font-size:13px">상품 정보 → AI 대본 → AI 음성·자막 → 9:16 쇼츠 영상</span>
-  <div class="modes"><button class="on" data-mode="singleMode">한 개 만들기</button><button data-mode="batchMode">CSV 일괄 제작</button><button data-mode="coupangMode">🛒 쿠팡 자동화</button><button data-mode="officeMode">🏢 AI 오피스</button></div>
+  <div class="modes"><button class="on" data-mode="singleMode">한 개 만들기</button><button data-mode="topicMode">🎯 주제 영상</button><button data-mode="batchMode">CSV 일괄 제작</button><button data-mode="coupangMode">🛒 쿠팡 자동화</button><button data-mode="officeMode">🏢 AI 오피스</button></div>
   <div class="st" id="sysStatus">상태 확인 중…</div>
 </header>
 
@@ -558,6 +579,91 @@
   <div class="sticky">
     <div class="phone" id="bPhone">완성된 영상을 누르면<br/>여기서 재생됩니다</div>
     <div class="lib"><b>최근 일괄 작업</b><div id="bHistory"></div></div>
+  </div>
+</aside>
+</main>
+<main id="topicMode" style="display:none">
+<div>
+  <section class="step">
+    <h2><span class="n">1</span>주제 정하기</h2>
+    <p class="hint">쇼핑이 아니어도 됩니다. 만들고 싶은 주제를 적으면, 최근 그 주제에서 조회수가 잘 나온 쇼츠와 롱폼을 함께 찾아 어느 쪽이 유리한지 알려 드립니다.</p>
+    <div class="row">
+      <div><label>주제 *</label><input type="text" id="tpTopic" placeholder="예) 미국 주식 초보, 고양이 행동 심리, 자취 요리" /></div>
+      <div><label>찾는 기간</label><select id="tpDays"><option value="30">최근 1개월</option><option value="90">최근 3개월</option><option value="180" selected>최근 6개월</option><option value="365">최근 1년</option></select></div>
+    </div>
+    <div class="inline" style="margin-top:12px">
+      <button id="tpResearch">🔎 인기 영상 찾기</button>
+      <button class="ghost" id="tpDemo">예시 데이터로 체험</button>
+      <button class="ghost" id="tpSkip">조사 건너뛰고 바로 기획</button>
+    </div>
+    <details style="margin-top:10px"><summary>참고하고 싶은 영상 주소를 직접 넣기</summary>
+      <textarea id="tpUrls" rows="3" placeholder="유튜브 영상 주소를 한 줄에 하나씩"></textarea>
+      <button class="ghost" id="tpLookup" style="margin-top:6px">불러오기</button></details>
+    <div class="msg" id="tpMsg"></div>
+  </section>
+
+  <section class="step" id="tpResSec" style="display:none">
+    <h2><span class="n">2</span>인기 영상 비교 · 형식 추천</h2>
+    <div id="tpRec" class="tp-rec"></div>
+    <p class="hint" style="margin-top:12px">참고할 영상을 눌러 고르세요 (기획할 때 제목·구성을 분석합니다). 많이 본 순서이며, "구독자의 N배"가 클수록 채널 크기보다 주제 자체의 힘으로 뜬 영상입니다.</p>
+    <div class="tp-cols">
+      <div><h3>📱 쇼츠</h3><div id="tpShorts"></div></div>
+      <div><h3>🖥 롱폼</h3><div id="tpLongs"></div></div>
+    </div>
+  </section>
+
+  <section class="step" id="tpPlanSec" style="display:none">
+    <h2><span class="n">3</span>형식 결정 · 기획</h2>
+    <div class="tp-format">
+      <label><input type="radio" name="tpFormat" value="short" checked /> <b>📱 쇼츠</b> <span>세로 · 1분 이하</span></label>
+      <label><input type="radio" name="tpFormat" value="long" /> <b>🖥 롱폼</b> <span>가로 · 3~10분</span></label>
+    </div>
+    <div class="row3">
+      <div><label>길이</label><select id="tpLength"></select></div>
+      <div><label>말투</label><select id="tpTone"><option value="friendly">친근하게</option><option value="expert">전문가처럼</option><option value="story">이야기처럼</option><option value="energetic">빠르고 신나게</option></select></div>
+      <div><label>고른 참고 영상</label><div id="tpPickedN" style="padding:10px 0;font-size:14px">0개</div></div>
+    </div>
+    <label>추가 요청 (선택)</label><input type="text" id="tpNotes" placeholder="예) 20대 사회초년생 눈높이로, 마지막에 퀴즈 하나" />
+    <div style="margin-top:12px"><button class="big" id="tpPlan">📝 기획 · 대본 만들기</button></div>
+    <div class="msg" id="tpPlanMsg"></div>
+    <div id="tpPlanOut" style="display:none">
+      <div class="tp-plan" id="tpPlanInfo"></div>
+      <label>제목</label><select id="tpTitle"></select>
+      <label>화면 위 제목 문구</label><input type="text" id="tpHook" />
+      <label>대본 (장면별로 고칠 수 있어요)</label>
+      <div id="tpScenes"></div>
+    </div>
+  </section>
+
+  <section class="step" id="tpMakeSec" style="display:none">
+    <h2><span class="n">4</span>화면 · 목소리 · 만들기</h2>
+    <div class="row">
+      <div><label>화면</label><select id="tpVisual">
+        <option value="card">글자 카드 (빠름, 항상 가능)</option>
+        <option value="ai">ChatGPT로 장면 그림 만들기</option>
+        <option value="upload">내 이미지 올리기</option></select></div>
+      <div id="tpAiWrap" style="display:none"><label>그림 장 수</label><select id="tpAiCount"><option>3</option><option selected>4</option><option>6</option><option>9</option><option>12</option></select></div>
+      <div id="tpUpWrap" style="display:none"><label>이미지 파일 (장면 순서대로 고르게 나눠 씀)</label><input type="file" id="tpImages" accept="image/*" multiple /></div>
+    </div>
+    <div class="row3">
+      <div><label>AI 목소리</label><select id="tpVoice"></select></div>
+      <div><label>말하기 속도</label><select id="tpRate"><option value="+0%">보통</option><option value="+10%" selected>조금 빠르게</option><option value="+25%">빠르게</option></select></div>
+      <div><label>배경음악 (선택)</label><input type="file" id="tpBgm" accept="audio/*" /></div>
+    </div>
+    <div class="row"><div><label>유튜브 업로드</label><select id="tpUpload"><option value="none">업로드 안 함 (영상만)</option><option value="private">비공개로 업로드</option><option value="unlisted">일부 공개로 업로드</option></select></div><div></div></div>
+    <div style="margin-top:14px"><button class="big" id="tpMake">🎬 영상 만들기</button></div>
+    <div class="bar" style="margin-top:12px"><i id="tpBar"></i></div>
+    <div class="progress-msg" id="tpProgress"></div>
+    <div class="msg" id="tpMakeMsg"></div>
+  </section>
+</div>
+<aside>
+  <div class="sticky">
+    <div class="phone" id="tpPhone">완성된 영상이<br/>여기서 재생됩니다</div>
+    <div class="lib"><b>이렇게 추천합니다</b>
+      <div style="font-size:13px;color:var(--muted);line-height:1.7;padding-top:6px">
+        · 쇼츠와 롱폼의 보통(중간값) 조회수와 하루 조회 속도를 비교<br/>· 롱폼 조회 1회는 시청 시간·광고 가치가 커서 5배로 계산 (대략적인 가정)<br/>· 구독자보다 3배 이상 조회된 영상이 많은 쪽에 가산점<br/>추천은 참고용이며, 3단계에서 원하는 형식으로 바꿀 수 있어요.
+      </div></div>
   </div>
 </aside>
 </main>
@@ -1249,9 +1355,10 @@ loadIg(); loadTt();
 // ================= CSV 일괄 제작 =================
 document.querySelectorAll(".modes button").forEach(b => b.onclick = () => {
   document.querySelectorAll(".modes button").forEach(x => x.classList.toggle("on", x === b));
-  for (const id of ["singleMode", "batchMode", "coupangMode", "officeMode"]) $(id).style.display = id === b.dataset.mode ? "" : "none";
+  for (const id of ["singleMode", "topicMode", "batchMode", "coupangMode", "officeMode"]) $(id).style.display = id === b.dataset.mode ? "" : "none";
   if (b.dataset.mode === "batchMode") { fillBatchSelects(); loadBatchHistory(); }
   if (b.dataset.mode === "coupangMode") cpLoad();
+  if (b.dataset.mode === "topicMode") tpInit();
   const office = b.dataset.mode === "officeMode";
   if (office && !$("officeFrame").src) $("officeFrame").src = "/office.html";
   $("miniOffice").style.display = office ? "none" : "";
@@ -1585,6 +1692,140 @@ $("cpSaveAuto").onclick = async () => {
   } catch (e) { msg("cpAutoMsg", e.message); }
 };
 cpPicked();
+
+// ================= 주제 영상 (쇼츠·롱폼) =================
+const tp = { res: null, picked: new Map(), plan: null, polling: null };
+const tpFormat = () => document.querySelector('input[name="tpFormat"]:checked').value;
+function tpLengths() {
+  const long = tpFormat() === "long";
+  $("tpLength").innerHTML = long ? [3, 5, 8, 10].map(m => `<option value="${m}" ${m === 5 ? "selected" : ""}>약 ${m}분</option>`).join("")
+    : [30, 45, 60].map(s => `<option value="${s}" ${s === 45 ? "selected" : ""}>약 ${s}초</option>`).join("");
+  $("tpAiCount").innerHTML = (long ? [4, 6, 9, 12] : [3, 4, 6]).map(n => `<option ${n === (long ? 6 : 4) ? "selected" : ""}>${n}</option>`).join("");
+}
+document.querySelectorAll('input[name="tpFormat"]').forEach(r => r.onchange = () => { tpLengths(); });
+tpLengths();
+function tpInit() { if (!$("tpVoice").options.length) $("tpVoice").innerHTML = $("voice").innerHTML; }
+const manFmt = (n) => n >= 10000 ? `${Math.round(n / 1000) / 10}만` : (n || 0).toLocaleString("ko-KR");
+const durFmt = (s) => s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : `${s}초`;
+
+async function tpResearch(url) {
+  const topic = $("tpTopic").value.trim();
+  if (!topic) return msg("tpMsg", "주제를 입력해 주세요.");
+  const btn = url.endsWith("demo") ? $("tpDemo") : $("tpResearch");
+  btn.disabled = true; const old = btn.textContent; btn.textContent = "찾는 중…";
+  try {
+    const r = await cpJson(url, { topic, days: +$("tpDays").value });
+    tp.res = r; tp.picked.clear();
+    [...r.shorts.slice(0, 3), ...r.longs.slice(0, 2)].forEach(v => tp.picked.set(v.id, v));
+    tpRender();
+    msg("tpMsg", r.demo ? "예시 데이터입니다 (지어낸 영상·숫자). 실제 조사는 유튜브 계정을 연결하면 됩니다." : `쇼츠 ${r.shorts.length}개, 롱폼 ${r.longs.length}개를 찾았어요.`, r.demo ? "warn" : "ok");
+  } catch (e) { msg("tpMsg", e.message + (/구글 계정|YOUTUBE_API_KEY/.test(e.message) ? " — '한 개 만들기' 화면에서 유튜브 계정을 연결하거나, 예시 데이터로 체험해 보세요." : "")); }
+  finally { btn.disabled = false; btn.textContent = old; }
+}
+$("tpResearch").onclick = () => tpResearch("/api/topic/research");
+$("tpDemo").onclick = () => tpResearch("/api/topic/demo");
+$("tpSkip").onclick = () => {
+  if (!$("tpTopic").value.trim()) return msg("tpMsg", "주제를 입력해 주세요.");
+  $("tpPlanSec").style.display = ""; $("tpPlanSec").scrollIntoView({ behavior: "smooth" }); tpPickedN();
+};
+$("tpLookup").onclick = async () => {
+  try {
+    const list = await cpJson("/api/topic/lookup", { urls: $("tpUrls").value });
+    tp.res ||= { shorts: [], longs: [], recommend: null };
+    for (const v of list) { (v.kind === "long" ? tp.res.longs : tp.res.shorts).unshift(v); tp.picked.set(v.id, v); }
+    tpRender();
+  } catch (e) { msg("tpMsg", e.message); }
+};
+function tpRender() {
+  const r = tp.res;
+  $("tpResSec").style.display = ""; $("tpPlanSec").style.display = "";
+  if (r.recommend) {
+    const f = r.recommend.format;
+    $("tpRec").innerHTML = `<div class="big">추천 형식: <b>${f === "long" ? "🖥 롱폼" : "📱 쇼츠"}</b></div>` + r.recommend.reasons.map(x => `<div>${escHtml(x)}</div>`).join("");
+    document.querySelector(`input[name="tpFormat"][value="${f}"]`).checked = true; tpLengths();
+  }
+  const card = (v) => `<div class="tp-vid ${tp.picked.has(v.id) ? "on" : ""}" data-id="${escHtml(v.id)}">
+    ${v.thumbnail ? `<img src="${escHtml(v.thumbnail)}" referrerpolicy="no-referrer"/>` : `<div class="noimg">${v.demo ? "예시" : ""}</div>`}
+    <div><b>${escHtml(v.title)}</b>
+    <div class="m">${escHtml(v.channel || "")} · ${durFmt(v.duration)}</div>
+    <div class="m"><b class="v">${manFmt(v.views)}회</b> · 하루 ${manFmt(v.viewsPerDay)}회${v.outlier ? ` · <span class="${v.outlier >= 3 ? "hot" : ""}">구독자의 ${v.outlier}배</span>` : ""}
+    ${v.url ? ` · <a href="${escHtml(v.url)}" target="_blank" onclick="event.stopPropagation()">보기</a>` : ""}</div></div></div>`;
+  $("tpShorts").innerHTML = r.shorts.map(card).join("") || `<div class="m">없음</div>`;
+  $("tpLongs").innerHTML = r.longs.map(card).join("") || `<div class="m">없음</div>`;
+  document.querySelectorAll(".tp-vid").forEach(el => el.onclick = () => {
+    const v = [...r.shorts, ...r.longs].find(x => x.id === el.dataset.id);
+    if (tp.picked.has(v.id)) tp.picked.delete(v.id); else tp.picked.set(v.id, v);
+    el.classList.toggle("on", tp.picked.has(v.id)); tpPickedN();
+  });
+  tpPickedN();
+}
+function tpPickedN() { $("tpPickedN").textContent = `${tp.picked.size}개`; }
+
+$("tpPlan").onclick = async () => {
+  const topic = $("tpTopic").value.trim();
+  if (!topic) return msg("tpPlanMsg", "1단계에서 주제를 입력해 주세요.");
+  $("tpPlan").disabled = true; $("tpPlan").textContent = tpFormat() === "long" ? "기획 중… (롱폼은 1~2분)" : "기획 중…";
+  try {
+    const refs = [...tp.picked.values()].filter(v => !v.demo);
+    const p = await cpJson("/api/topic/plan", { topic, format: tpFormat(), length: +$("tpLength").value, tone: $("tpTone").value, notes: $("tpNotes").value, refs });
+    tp.plan = p; tpShowPlan();
+    msg("tpPlanMsg", p.warning || `${p.scenes.length}개 장면으로 기획했어요. 고칠 곳은 고치고 4단계로 가세요.`, p.warning ? "warn" : "ok");
+  } catch (e) { msg("tpPlanMsg", e.message); }
+  finally { $("tpPlan").disabled = false; $("tpPlan").textContent = "📝 기획 · 대본 만들기"; }
+};
+function tpShowPlan() {
+  const p = tp.plan;
+  $("tpPlanOut").style.display = ""; $("tpMakeSec").style.display = "";
+  $("tpPlanInfo").innerHTML = `<b>${p.format === "long" ? "🖥 롱폼" : "📱 쇼츠"}</b> · ${escHtml(p.angle)}` +
+    (p.whyRefsWorked ? `<div class="m">참고 영상이 잘 된 이유: ${escHtml(p.whyRefsWorked)}</div>` : "") +
+    (p.thumbnailText ? `<div class="m">썸네일 문구 제안: <b>${escHtml(p.thumbnailText)}</b></div>` : "");
+  $("tpTitle").innerHTML = p.titleCandidates.map(t => `<option>${escHtml(t)}</option>`).join("");
+  $("tpHook").value = p.hook;
+  const chars = p.scenes.reduce((a, s) => a + s.narration.length, 0);
+  let lastCh = null;
+  $("tpScenes").innerHTML = `<div class="m" style="margin-bottom:6px">나레이션 ${chars.toLocaleString("ko-KR")}자 · 예상 길이 약 ${Math.round(chars / 7 / (p.format === "long" ? 60 : 1))}${p.format === "long" ? "분" : "초"}</div>` + p.scenes.map((s, i) => {
+    const ch = s.chapter && s.chapter !== lastCh ? `<div class="tp-ch">${escHtml(s.chapter)}</div>` : ""; lastCh = s.chapter;
+    return `${ch}<div class="tp-scene"><span class="no">${i + 1}</span>
+      <textarea data-i="${i}" data-k="narration" rows="2">${escHtml(s.narration)}</textarea>
+      <input type="text" data-i="${i}" data-k="caption" value="${escHtml(s.caption)}" placeholder="화면 큰 글씨"/></div>`;
+  }).join("");
+  $("tpScenes").querySelectorAll("[data-i]").forEach(el => el.oninput = () => (tp.plan.scenes[+el.dataset.i][el.dataset.k] = el.value));
+}
+$("tpVisual").onchange = () => {
+  $("tpAiWrap").style.display = $("tpVisual").value === "ai" ? "" : "none";
+  $("tpUpWrap").style.display = $("tpVisual").value === "upload" ? "" : "none";
+};
+$("tpMake").onclick = async () => {
+  if (!tp.plan) return msg("tpMakeMsg", "먼저 기획을 만들어 주세요.");
+  const empty = tp.plan.scenes.findIndex(s => !s.narration.trim() || /여기에 적어 주세요/.test(s.narration));
+  if (empty >= 0) return msg("tpMakeMsg", `${empty + 1}번 장면 나레이션을 채워 주세요.`);
+  if ($("tpVisual").value === "upload" && !$("tpImages").files.length) return msg("tpMakeMsg", "이미지 파일을 골라 주세요.");
+  const script = { ...tp.plan, youtubeTitle: $("tpTitle").value, hook: $("tpHook").value };
+  const fd = new FormData();
+  if ($("tpVisual").value === "upload") [...$("tpImages").files].forEach(f => fd.append("images", f));
+  if ($("tpBgm").files[0]) fd.append("bgm", $("tpBgm").files[0]);
+  fd.append("payload", JSON.stringify({ script, visual: $("tpVisual").value, aiCount: +$("tpAiCount").value, voice: $("tpVoice").value, rate: $("tpRate").value, upload: { mode: $("tpUpload").value } }));
+  $("tpMake").disabled = true; msg("tpMakeMsg", "");
+  try {
+    const r = await fetch("/api/topic/produce", { method: "POST", body: fd });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error);
+    clearTimeout(tp.polling);
+    const tick = async () => {
+      const job = await (await fetch("/api/jobs/" + j.jobId)).json();
+      $("tpBar").style.width = (job.progress || 0) + "%"; $("tpProgress").textContent = job.message || "";
+      if (job.status === "running") return (tp.polling = setTimeout(tick, 1500));
+      $("tpMake").disabled = false;
+      if (job.status === "error") return msg("tpMakeMsg", job.message);
+      const land = tp.plan.format === "long";
+      $("tpPhone").classList.toggle("land", land);
+      $("tpPhone").innerHTML = `<video src="${job.video}" controls autoplay playsinline></video>`;
+      msg("tpMakeMsg", "x", job.warning ? "warn" : "ok");
+      $("tpMakeMsg").innerHTML = `완성! (${Math.round(job.duration)}초) <a href="${job.video}" download>⬇ 받기</a>` + (job.youtube ? ` · <a href="${job.youtube.url}" target="_blank">유튜브에서 보기</a>` : "") + (job.warning ? `<br/>⚠ ${escHtml(job.warning)}` : "");
+      loadLib();
+    };
+    tick();
+  } catch (e) { msg("tpMakeMsg", e.message); $("tpMake").disabled = false; }
+};
 </script>
 </body>
 </html>

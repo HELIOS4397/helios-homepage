@@ -132,8 +132,9 @@ export async function uploadVideo(o) {
   const yt = ytApi({ version: "v3", auth: client });
   const size = (await stat(o.file)).size;
 
-  let title = sanitize(o.title, 100).trim() || "쇼핑 추천 #shorts";
-  if (!/#shorts/i.test(title) && title.length <= 92) title += " #shorts";
+  const isShort = o.shorts !== false; // 롱폼은 #shorts를 붙이지 않음
+  let title = sanitize(o.title, 100).trim() || (isShort ? "쇼핑 추천 #shorts" : "새 영상");
+  if (isShort && !/#shorts/i.test(title) && title.length <= 92) title += " #shorts";
   const tagsLine = (o.hashtags || []).filter((t) => t.startsWith("#")).join(" ");
   let description = sanitize(o.description, 4800);
   if (tagsLine && !description.includes(tagsLine)) description += `\n\n${tagsLine}`;

@@ -20,6 +20,7 @@ import * as imagegen from "./lib/imagegen.js";
 import * as office from "./lib/office.js";
 import * as officeArt from "./lib/officeArt.js";
 import * as coupang from "./lib/coupang.js";
+import * as topic from "./lib/topic.js";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
@@ -476,6 +477,58 @@ app.post("/api/coupang/plan", cp(async (req) => {
   return { plans: await coupang.plan(pick.slice(0, 10)) };
 }));
 app.post("/api/coupang/produce", cp((req) => coupang.produce(req.body || {})));
+
+// ---------------- 주제 영상 (쇼츠·롱폼) ----------------
+app.post("/api/topic/research", cp((req) => topic.research({ topic: String(req.body?.topic || "").trim(), days: +req.body?.days || 180 })));
+app.post("/api/topic/demo", cp((req) => topic.demoResearch(String(req.body?.topic || "").trim() || "주제")));
+app.post("/api/topic/lookup", cp(async (req) => (await refs.lookupVideos(req.body?.urls || "")).map((v) => ({ ...v, kind: v.duration > 180 ? "long" : "short" }))));
+app.post("/api/topic/plan", cp((req) => topic.plan(req.body || {})));
+app.post("/api/topic/produce", upload.fields([{ name: "images", maxCount: 20 }, { name: "bgm", maxCount: 1 }]), async (req, res) => {
+  let p;
+  try { p = JSON.parse(req.body.payload || "{}"); } catch { return res.status(400).json({ error: "요청 형식 오류" }); }
+  const script = p.script;
+  if (!script?.scenes?.length) return res.status(400).json({ error: "대본이 없습니다" });
+  if (script.scenes.some((s) => !String(s.narration || "").trim())) return res.status(400).json({ error: "비어 있는 나레이션이 있습니다" });
+  const jobId = "t" + randomUUID().slice(0, 7);
+  const jobDir = join(WORK, jobId);
+  const long = script.format === "long";
+  const job = office.track({ id: jobId, status: "running", progress: 0, message: "준비 중", createdAt: Date.now() }, { kind: "render", title: `${long ? "롱폼" : "쇼츠"}: ${script.topic}` });
+  jobs.set(jobId, job);
+  res.json({ jobId });
+  try {
+    await mkdir(jobDir, { recursive: true });
+    let images = (req.files?.images || []).map((f) => f.path);
+    const warn = [];
+    script.visual = "image";
+    if (!images.length && p.visual === "ai") {
+      job.message = "ChatGPT로 장면 그림 만드는 중";
+      try {
+        images = await topic.makeAiImages(join(jobDir, "ai"), script, Math.min(long ? 12 : 6, +p.aiCount || 4), { landscape: long, onProgress: (_x, m) => (job.message = m) });
+      } catch (e) { warn.push(`AI 그림 실패(${e.message}) — 글자 카드로 대신 만들었습니다`); }
+    }
+    if (!images.length) {
+      script.visual = "card";
+      images = await topic.makeCards(join(jobDir, "cards"), Math.min(6, script.scenes.length), { landscape: long });
+    }
+    topic.assignImages(script, images.length);
+    const made = await produceShort({
+      id: jobId, jobDir, images, script,
+      product: { name: script.topic },
+      bgm: req.files?.bgm?.[0]?.path, voice: p.voice, rate: p.rate,
+      onProgress: (pr, m) => Object.assign(job, { progress: Math.min(99, pr), message: m }),
+    });
+    Object.assign(job, made);
+    if (p.upload && p.upload.mode !== "none") {
+      try { job.youtube = await uploadToYouTube(made.base, { privacy: p.upload.mode, synthetic: true }, job); }
+      catch (e) { warn.push("유튜브: " + e.message); }
+    }
+    if (warn.length) job.warning = [job.warning, ...warn].filter(Boolean).join(" / ");
+    Object.assign(job, { status: "done", progress: 100, message: "완료" });
+  } catch (e) {
+    console.error(e);
+    Object.assign(job, { status: "error", message: e.message });
+  }
+});
 
 app.get("/api/jobs/:id", (req, res) => {
   const job = jobs.get(req.params.id);

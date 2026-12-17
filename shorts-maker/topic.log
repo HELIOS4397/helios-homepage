@@ -1,0 +1,11 @@
+
+🎬 쇼핑 쇼츠 자동 제작기 실행 중 → http://localhost:3979
+   AI 대본: API 키 없음 → 템플릿 대본 사용
+[tts] 장면 1 음성 생성 실패: Edge TTS WebSocket error: getaddrinfo ENOTFOUND speech.platform.bing.com (code=ENOTFOUND)
+[tts] 장면 2 음성 생성 실패: Edge TTS WebSocket error: getaddrinfo ENOTFOUND speech.platform.bing.com (code=ENOTFOUND)
+[tts] 장면 3 음성 생성 실패: Edge TTS WebSocket error: getaddrinfo ENOTFOUND speech.platform.bing.com (code=ENOTFOUND)
+[tts] 장면 4 음성 생성 실패: Edge TTS WebSocket error: getaddrinfo ENOTFOUND speech.platform.bing.com (code=ENOTFOUND)
+[tts] 장면 5 음성 생성 실패: Edge TTS WebSocket error: getaddrinfo ENOTFOUND speech.platform.bing.com (code=ENOTFOUND)
+[tts] 장면 6 음성 생성 실패: Edge TTS WebSocket error: getaddrinfo ENOTFOUND speech.platform.bing.com (code=ENOTFOUND)
+[tts] 장면 7 음성 생성 실패: Edge TTS WebSocket error: getaddrinfo ENOTFOUND speech.platform.bing.com (code=ENOTFOUND)
+[tts] 장면 8 음성 생성 실패: Edge TTS WebSocket error: getaddrinfo ENOTFOUND speech.platform.bing.com (code=ENOTFOUND)

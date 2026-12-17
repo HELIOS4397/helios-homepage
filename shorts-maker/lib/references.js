@@ -162,6 +162,7 @@ async function videoDetails(yt, ids) {
         description: (v.snippet.description || "").slice(0, 1500),
         tags: (v.snippet.tags || []).slice(0, 20),
         channel: v.snippet.channelTitle,
+        channelId: v.snippet.channelId,
         publishedAt: v.snippet.publishedAt,
         thumbnail: v.snippet.thumbnails?.high?.url || v.snippet.thumbnails?.default?.url,
         duration: parseISODuration(v.contentDetails?.duration),
@@ -329,4 +330,45 @@ export async function getPattern(id) {
 export async function deletePattern(id) {
   if (!/^ref-[\w]+$/.test(id)) throw new Error("기본 공식은 삭제할 수 없습니다");
   await rm(join(REF_DIR, id + ".json"), { force: true });
+}
+
+// ---------------- 주제 영상: 쇼츠·롱폼 함께 찾기 ----------------
+/**
+ * 주제로 최근 인기 영상을 찾음. kind: "short"(3분 이하) | "long"(4분 이상)
+ * 할당량: 검색 100 + 영상 정보 1 + 채널 정보 1
+ */
+export async function searchTopic({ query, kind = "short", days = 180, max = 20 } = {}) {
+  if (!String(query || "").trim()) throw new Error("주제를 입력해 주세요");
+  const yt = await ytClient();
+  const r = await yt.search.list({
+    part: ["id"],
+    q: kind === "short" ? `${query} #shorts` : query,
+    type: ["video"],
+    videoDuration: kind === "short" ? "short" : "any",
+    order: "viewCount",
+    publishedAfter: new Date(Date.now() - days * 86400000).toISOString(),
+    regionCode: "KR",
+    relevanceLanguage: "ko",
+    maxResults: 50,
+  });
+  const ids = (r.data.items || []).map((i) => i.id?.videoId).filter(Boolean);
+  let videos = await videoDetails(yt, ids);
+  videos = videos.filter((v) => (kind === "short" ? v.duration > 0 && v.duration <= 180 : v.duration >= 240));
+  // 채널 구독자 수 → "구독자 대비 몇 배" (작은 채널에서 터진 영상일수록 주제 자체의 힘)
+  const chIds = [...new Set(videos.map((v) => v.channelId).filter(Boolean))];
+  const subs = {};
+  for (let i = 0; i < chIds.length; i += 50) {
+    const c = await yt.channels.list({ part: ["statistics"], id: chIds.slice(i, i + 50) });
+    for (const ch of c.data.items || []) subs[ch.id] = ch.statistics?.hiddenSubscriberCount ? null : +ch.statistics?.subscriberCount || null;
+  }
+  return videos
+    .map((v) => ({
+      ...v,
+      kind,
+      url: kind === "short" ? `https://youtube.com/shorts/${v.id}` : `https://youtube.com/watch?v=${v.id}`,
+      subscribers: subs[v.channelId] ?? null,
+      outlier: subs[v.channelId] ? Math.round((v.views / subs[v.channelId]) * 10) / 10 : null,
+    }))
+    .sort((a, b) => b.views - a.views)
+    .slice(0, max);
 }
