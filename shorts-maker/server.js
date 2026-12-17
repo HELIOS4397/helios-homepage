@@ -12,7 +12,9 @@ import { VOICES } from "./lib/tts.js";
 import * as youtube from "./lib/youtube.js";
 import * as refs from "./lib/references.js";
 import * as batch from "./lib/batch.js";
-import { ROOT, WORK, OUTPUT, fetchImages, produceShort, uploadToYouTube } from "./lib/pipeline.js";
+import { ROOT, WORK, OUTPUT, fetchImages, produceShort, uploadToYouTube, uploadToInstagram, uploadToTikTok } from "./lib/pipeline.js";
+import * as instagram from "./lib/instagram.js";
+import * as tiktok from "./lib/tiktok.js";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
@@ -133,14 +135,30 @@ app.post(
       const base = made.base;
       Object.assign(job, made);
 
-      // 완성 후 자동 업로드
+      // 완성 후 자동 업로드 (유튜브 → 인스타 → 틱톡)
+      const errs = [];
       if (payload.autoUpload) {
         try {
           job.youtube = await uploadToYouTube(base, payload.autoUpload, job);
         } catch (e) {
-          job.uploadError = e.message;
+          errs.push("유튜브: " + e.message);
         }
       }
+      if (payload.autoInstagram) {
+        try {
+          job.instagram = await uploadToInstagram(base, payload.autoInstagram, job);
+        } catch (e) {
+          errs.push("인스타: " + e.message);
+        }
+      }
+      if (payload.autoTiktok) {
+        try {
+          job.tiktok = await uploadToTikTok(base, { ...payload.autoTiktok, duration: made.duration }, job);
+        } catch (e) {
+          errs.push("틱톡: " + e.message);
+        }
+      }
+      if (errs.length) job.uploadError = errs.join(" / ");
       Object.assign(job, { status: "done", progress: 100, message: "완료" });
     } catch (e) {
       console.error(e);
@@ -248,6 +266,78 @@ app.post("/api/youtube/upload", async (req, res) => {
   }
 });
 
+// ---------- 인스타그램 / 틱톡 ----------
+app.get("/api/instagram/status", async (_req, res) => res.json(await instagram.status()));
+app.post("/api/instagram/connect", async (req, res) => {
+  try {
+    res.json(await instagram.connect(req.body || {}));
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+app.post("/api/instagram/select", async (req, res) => {
+  try {
+    await instagram.select(req.body?.igUserId);
+    res.json(await instagram.status());
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+app.post("/api/instagram/disconnect", async (_req, res) => {
+  await instagram.disconnect();
+  res.json({ ok: true });
+});
+
+app.get("/api/tiktok/status", async (_req, res) => res.json(await tiktok.status()));
+app.post("/api/tiktok/app", async (req, res) => {
+  try {
+    await tiktok.saveApp(req.body || {});
+    res.json(await tiktok.status());
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+app.get("/auth/tiktok", async (_req, res) => {
+  try {
+    res.redirect(await tiktok.getAuthUrl());
+  } catch (e) {
+    res.status(400).send(e.message);
+  }
+});
+app.get("/auth/tiktok/callback", async (req, res) => {
+  if (req.query.error) return res.redirect("/?tt=denied");
+  try {
+    await tiktok.handleCallback({ code: String(req.query.code), state: String(req.query.state) });
+    res.redirect("/?tt=connected");
+  } catch (e) {
+    res.status(400).send("틱톡 연결 실패: " + e.message);
+  }
+});
+app.post("/api/tiktok/disconnect", async (_req, res) => {
+  await tiktok.disconnect();
+  res.json({ ok: true });
+});
+
+// 이미 만든 영상을 인스타/틱톡에 올리기 (작업 진행률은 /api/jobs/:id)
+for (const [platform, fn] of [["instagram", uploadToInstagram], ["tiktok", uploadToTikTok]]) {
+  app.post(`/api/${platform}/upload`, async (req, res) => {
+    const { name, ...opts } = req.body || {};
+    if (!name || /[\\/]/.test(name) || !existsSync(join(OUTPUT, name + ".mp4"))) {
+      return res.status(400).json({ error: "영상 파일을 찾을 수 없습니다" });
+    }
+    const jobId = randomUUID().slice(0, 8);
+    const job = { id: jobId, status: "running", progress: 0, message: "업로드 준비 중", createdAt: Date.now() };
+    jobs.set(jobId, job);
+    res.json({ jobId });
+    try {
+      job.result = await fn(name, opts, job);
+      Object.assign(job, { status: "done", progress: 100, message: "완료" });
+    } catch (e) {
+      Object.assign(job, { status: "error", message: e.message });
+    }
+  });
+}
+
 app.get("/api/jobs/:id", (req, res) => {
   const job = jobs.get(req.params.id);
   if (!job) return res.status(404).json({ error: "작업 없음" });
@@ -261,11 +351,15 @@ app.get("/api/library", async (_req, res) => {
     files.map(async (f) => {
       const base = f.slice(0, -4);
       const txt = existsSync(join(OUTPUT, base + ".txt")) ? await readFile(join(OUTPUT, base + ".txt"), "utf8") : "";
-      let youtube = null;
+      let meta = {};
       try {
-        youtube = JSON.parse(await readFile(join(OUTPUT, base + ".json"), "utf8")).youtube || null;
+        meta = JSON.parse(await readFile(join(OUTPUT, base + ".json"), "utf8"));
       } catch {}
-      return { name: base, video: `/output/${encodeURIComponent(f)}`, uploadText: txt, youtube, mtime: (await stat(join(OUTPUT, f))).mtimeMs };
+      return {
+        name: base, video: `/output/${encodeURIComponent(f)}`, uploadText: txt,
+        youtube: meta.youtube || null, instagram: meta.instagram || null, tiktok: meta.tiktok || null,
+        mtime: (await stat(join(OUTPUT, f))).mtimeMs,
+      };
     })
   );
   res.json(items.sort((a, b) => b.mtime - a.mtime));
@@ -273,6 +367,7 @@ app.get("/api/library", async (_req, res) => {
 
 const PORT = process.env.PORT || 3939;
 youtube.setRedirectUri(`http://localhost:${PORT}/auth/google/callback`);
+tiktok.setRedirectUri(`http://localhost:${PORT}/auth/tiktok/callback`);
 app.listen(PORT, () => {
   console.log(`\n🎬 쇼핑 쇼츠 자동 제작기 실행 중 → http://localhost:${PORT}`);
   console.log(`   AI 대본: ${hasClaudeCredentials() ? "Claude 연결됨" : "API 키 없음 → 템플릿 대본 사용"}`);

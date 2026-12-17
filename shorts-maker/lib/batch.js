@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { scrapeProduct } from "./scrape.js";
 import { generateScript } from "./script.js";
 import { listPatterns, getPattern } from "./references.js";
-import { WORK, OUTPUT, fetchImages, produceShort, uploadToYouTube, affiliateComment } from "./pipeline.js";
+import { WORK, OUTPUT, fetchImages, produceShort, uploadToYouTube, uploadToInstagram, uploadToTikTok, affiliateComment } from "./pipeline.js";
 
 const BATCH_DIR = join(WORK, "batches");
 await mkdir(BATCH_DIR, { recursive: true });
@@ -168,6 +168,8 @@ async function run(b, products, files, s) {
   const up = s.upload || { mode: "none" };
   let uploadIndex = 0;
   let uploadBlocked = "";
+  let igBlocked = "";
+  let ttBlocked = "";
 
   for (let i = 0; i < products.length; i++) {
     const p = products[i];
@@ -231,35 +233,69 @@ async function run(b, products, files, s) {
       Object.assign(it, { base: made.base, video: made.video, duration: made.duration });
       if (made.warning) it.warning = [it.warning, made.warning].filter(Boolean).join(" / ");
 
-      // 5) 업로드
+      // 5) 업로드: 유튜브 → 인스타 → 틱톡. 플랫폼별 결과를 모아 한 줄로 표시
+      const notes = [];
+      const errors = [];
+      const withProgress = async (label, base, fn) => {
+        const job = {};
+        set("upload", `${label} 업로드 중`, base);
+        const timer = setInterval(() => set("upload", job.message || `${label} 업로드 중`, base + Math.round((job.progress || 0) * 0.04)), 800);
+        try {
+          return await fn(job);
+        } finally {
+          clearInterval(timer);
+        }
+      };
+      const comment = product.affiliateLink ? affiliateComment(product.affiliateLink) : undefined;
+
       const opts = uploadOptions(up, p, uploadIndex);
-      if (opts && uploadBlocked) {
-        set("done", `영상 완료 · 업로드 보류 (${uploadBlocked})`, 100);
-      } else if (opts && b.cancelled) {
-        set("done", "영상 완료 · 취소되어 업로드하지 않음", 100);
-      } else if (opts) {
-        {
-          set("upload", "유튜브 업로드 중", 86);
+      if (opts) {
+        if (b.cancelled) notes.push("유튜브: 취소되어 안 올림");
+        else if (uploadBlocked) notes.push(`유튜브: 보류 (${uploadBlocked})`);
+        else {
           try {
-            if (up.comment !== false && product.affiliateLink) opts.comment = affiliateComment(product.affiliateLink);
-            const job = {};
-            const timer = setInterval(() => set("upload", job.message || "유튜브 업로드 중", 86 + Math.round((job.progress || 0) * 0.13)), 800);
-            try {
-              it.youtube = await uploadToYouTube(made.base, opts, job);
-            } finally {
-              clearInterval(timer);
-            }
+            if (up.comment !== false && comment) opts.comment = comment;
+            it.youtube = await withProgress("유튜브", 86, (job) => uploadToYouTube(made.base, opts, job));
             uploadIndex++;
-            set("done", "완료 · 업로드됨", 100);
+            notes.push("유튜브 ✓");
           } catch (e) {
             if (/할당량|한도|quota/i.test(e.message)) uploadBlocked = e.message;
-            it.uploadError = e.message;
-            set("done", `영상 완료 · 업로드 실패: ${e.message}`, 100);
+            errors.push(`유튜브: ${e.message}`);
           }
         }
-      } else {
-        set("done", "완료", 100);
       }
+      if (s.instagram?.enabled) {
+        if (b.cancelled) notes.push("인스타: 취소되어 안 올림");
+        else if (igBlocked) notes.push(`인스타: 보류 (${igBlocked})`);
+        else {
+          try {
+            it.instagram = await withProgress("인스타", 90, (job) =>
+              uploadToInstagram(made.base, { comment: s.instagram.comment !== false ? comment : undefined, shareToFeed: s.instagram.shareToFeed }, job)
+            );
+            notes.push("인스타 ✓");
+          } catch (e) {
+            if (/한도|limit/i.test(e.message)) igBlocked = e.message;
+            errors.push(`인스타: ${e.message}`);
+          }
+        }
+      }
+      if (s.tiktok?.enabled) {
+        if (b.cancelled) notes.push("틱톡: 취소되어 안 보냄");
+        else if (ttBlocked) notes.push(`틱톡: 보류 (${ttBlocked})`);
+        else {
+          try {
+            it.tiktok = await withProgress("틱톡", 94, (job) =>
+              uploadToTikTok(made.base, { ...s.tiktok, duration: made.duration }, job)
+            );
+            notes.push(it.tiktok.mode === "inbox" ? "틱톡 초안 ✓" : "틱톡 ✓");
+          } catch (e) {
+            if (/한도|cap|too_many/i.test(e.message)) ttBlocked = e.message;
+            errors.push(`틱톡: ${e.message}`);
+          }
+        }
+      }
+      if (errors.length) it.uploadError = errors.join(" / ");
+      set("done", ["완료", ...notes, ...errors.map((x) => x + " ✕")].join(" · "), 100);
     } catch (e) {
       console.error(`[batch ${b.id}] ${i + 1}행`, e);
       set("error", e.message, it.progress);
@@ -306,11 +342,12 @@ const STATUS_KO = { done: "완료", error: "실패", skipped: "건너뜀", waiti
 async function writeResultCsv(b) {
   const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const lines = [
-    ["행", "상품명", "상태", "메시지", "영상 파일", "길이(초)", "유튜브 주소", "공개 예약", "경고"].map(esc).join(","),
+    ["행", "상품명", "상태", "메시지", "영상 파일", "길이(초)", "유튜브 주소", "공개 예약", "인스타 주소", "틱톡", "경고"].map(esc).join(","),
     ...b.items.map((it) =>
       [
         it.row, it.name, STATUS_KO[it.status] || it.status, it.message, it.base ? it.base + ".mp4" : "",
         it.duration ? it.duration.toFixed(1) : "", it.youtube?.url || "", it.youtube?.publishAt || "",
+        it.instagram?.url || "", it.tiktok ? it.tiktok.url || (it.tiktok.mode === "inbox" ? "앱 받은편지함에 초안" : it.tiktok.status) : "",
         [it.warning, it.uploadError].filter(Boolean).join(" / "),
       ].map(esc).join(",")
     ),

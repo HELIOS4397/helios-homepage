@@ -26,7 +26,7 @@
   .step h2 .n { width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 13px; }
   .step p.hint { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
   label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 5px; }
-  input[type=text], input[type=url], textarea, select {
+  input[type=text], input[type=url], input[type=password], textarea, select {
     width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font: inherit; color: inherit; }
   textarea { resize: vertical; min-height: 70px; }
   input:focus, textarea:focus, select:focus { outline: 2px solid var(--ink); outline-offset: -1px; }
@@ -114,6 +114,20 @@
   .mini i { display: block; height: 100%; background: var(--accent); }
   .cols { font-size: 12.5px; color: var(--muted); columns: 2; column-gap: 24px; margin: 10px 0 4px; }
   .cols div { break-inside: avoid; margin-bottom: 3px; } .cols b { color: var(--ink); }
+  .plats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 1100px) { .plats { grid-template-columns: 1fr; } }
+  .plat select { width: 100%; }
+  .plat { border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 14px 16px; }
+  .plat h3 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .plat h3 .logo { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 800; }
+  .plat .stat { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 8px 10px; background: #faf7f0; border-radius: 8px; }
+  .plat .stat .dot { width: 9px; height: 9px; border-radius: 50%; background: #bbb; flex: none; }
+  .plat .stat .dot.on { background: var(--ok); }
+  .plat .stat span.w { flex: 1; }
+  .plat .stat button { padding: 4px 10px; font-size: 12px; }
+  .plat details { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  .plat details ol { padding-left: 18px; margin: 6px 0; }
+  .plat details code { background: #efe9dc; padding: 0 4px; border-radius: 4px; word-break: break-all; }
   .tag { font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--accent2); font-weight: 700; margin-left: 6px; }
 </style>
 </head>
@@ -242,7 +256,7 @@
     <div class="msg" id="renderMsg"></div>
   </section>
 
-  <!-- STEP 4 -->
+  <!-- (아래 STEP 5 = 유튜브) -->
   <section class="step">
     <h2><span class="n">5</span>유튜브 업로드</h2>
     <p class="hint">구글 계정을 한 번 연결해 두면, 완성된 쇼츠를 제목·설명·해시태그와 함께 바로 올리거나 예약 공개할 수 있습니다.</p>
@@ -280,6 +294,85 @@
     <div class="bar"><i id="ytBar"></i></div>
     <div class="progress-msg" id="ytProgress"></div>
     <div class="msg" id="ytMsg"></div>
+  </section>
+
+  <!-- STEP 6: 인스타 · 틱톡 -->
+  <section class="step">
+    <h2><span class="n">6</span>인스타그램 릴스 · 틱톡</h2>
+    <p class="hint">같은 영상을 인스타 릴스와 틱톡에도 올립니다. 캡션은 대본의 제목·설명·해시태그를 각 플랫폼에 맞게 바꿔서 씁니다.</p>
+    <div class="plats">
+      <div class="plat">
+        <h3><span class="logo" style="background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af)">IG</span>인스타그램 릴스</h3>
+        <div class="stat"><span class="dot" id="igDot"></span><span class="w" id="igWho">확인 중…</span><button class="ghost" id="igDisconnect" style="display:none">연결 해제</button></div>
+        <div id="igSetup" style="display:none">
+          <label>액세스 토큰 *</label><input type="password" id="igToken" placeholder="Graph API 탐색기에서 만든 토큰" autocomplete="off" />
+          <div class="row">
+            <div><label>앱 ID (선택)</label><input type="text" id="igAppId" /></div>
+            <div><label>앱 시크릿 (선택)</label><input type="password" id="igAppSecret" autocomplete="off" /></div>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">앱 ID·시크릿을 넣으면 만료 없는 토큰으로 바꿔 저장합니다 (안 넣으면 약 1~2시간 후 만료).</div>
+          <div style="margin-top:8px"><button id="igConnect">연결</button></div>
+          <details><summary>토큰 만드는 법</summary><ol>
+            <li>인스타 계정을 <b>프로페셔널(비즈니스/크리에이터)</b>로 바꾸고 <b>페이스북 페이지</b>에 연결</li>
+            <li><a href="https://developers.facebook.com/apps" target="_blank">Meta 개발자</a>에서 앱 만들기 (유형: 비즈니스) → "Instagram" 제품 추가 (Facebook 로그인 방식)</li>
+            <li><a href="https://developers.facebook.com/tools/explorer/" target="_blank">Graph API 탐색기</a>에서 내 앱 선택 → 권한 <code>instagram_basic</code> <code>instagram_content_publish</code> <code>pages_show_list</code> <code>pages_read_engagement</code> (댓글까지 쓰려면 <code>instagram_manage_comments</code>) 추가 → "Generate Access Token"</li>
+            <li>만든 토큰과 앱 설정 → 기본 설정의 앱 ID·시크릿을 위에 붙여넣기</li>
+          </ol></details>
+        </div>
+        <div id="igOpts" style="display:none">
+          <div id="igAccWrap" style="display:none"><label>올릴 계정</label><select id="igAcc"></select></div>
+          <div class="checks">
+            <label><input type="checkbox" id="igFeed" checked /> 피드에도 표시</label>
+            <label><input type="checkbox" id="igComment" checked /> 구매 링크 댓글 작성 (캡션 링크는 클릭이 안 돼서)</label>
+            <label><input type="checkbox" id="igAuto" /> <span>영상이 완성되면 <b>자동으로 업로드</b></span></label>
+          </div>
+          <button id="igUpload" disabled>⬆ 인스타에 올리기</button>
+        </div>
+        <div class="bar"><i id="igBar"></i></div>
+        <div class="progress-msg" id="igProgress"></div>
+        <div class="msg" id="igMsg"></div>
+      </div>
+
+      <div class="plat">
+        <h3><span class="logo" style="background:#111">TT</span>틱톡</h3>
+        <div class="stat"><span class="dot" id="ttDot"></span><span class="w" id="ttWho">확인 중…</span>
+          <button class="ghost" id="ttConnect" style="display:none">틱톡 계정 연결</button>
+          <button class="ghost" id="ttDisconnect" style="display:none">연결 해제</button></div>
+        <div id="ttSetup" style="display:none">
+          <div class="row">
+            <div><label>Client key *</label><input type="text" id="ttKey" autocomplete="off" /></div>
+            <div><label>Client secret *</label><input type="password" id="ttSecret" autocomplete="off" /></div>
+          </div>
+          <div style="margin-top:8px"><button id="ttSave">저장</button></div>
+          <details open><summary>틱톡 앱 만드는 법</summary><ol>
+            <li><a href="https://developers.tiktok.com/apps" target="_blank">TikTok for Developers</a>에서 앱 만들기</li>
+            <li>제품 <b>Login Kit</b>(플랫폼: <b>Desktop</b>)과 <b>Content Posting API</b> 추가, 스코프 <code>user.info.basic</code> <code>video.publish</code> <code>video.upload</code></li>
+            <li>Redirect URI에 <code id="ttRedirect"></code> 를 그대로 등록</li>
+            <li>Client key·secret을 위에 입력. 심사 전에는 Sandbox에 내 계정을 테스트 사용자로 추가해야 할 수 있습니다</li>
+          </ol></details>
+        </div>
+        <div id="ttOpts" style="display:none">
+          <div class="row">
+            <div><label>올리는 방식</label>
+              <select id="ttMode">
+                <option value="inbox">초안으로 보내기 (앱에서 마무리, 권장)</option>
+                <option value="direct">바로 게시</option>
+              </select></div>
+            <div id="ttPrivWrap" style="display:none"><label>공개 범위</label><select id="ttPrivacy"></select></div>
+          </div>
+          <div class="checks">
+            <label><input type="checkbox" id="ttAigc" checked /> AI 생성 콘텐츠로 표시</label>
+            <label><input type="checkbox" id="ttBrand" checked /> 유료 파트너십/제휴 콘텐츠로 표시 (제휴 링크가 있을 때)</label>
+            <label><input type="checkbox" id="ttAuto" /> <span>영상이 완성되면 <b>자동으로 보내기</b></span></label>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:8px" id="ttHint"></div>
+          <button id="ttUpload" disabled>⬆ 틱톡으로 보내기</button>
+        </div>
+        <div class="bar"><i id="ttBar"></i></div>
+        <div class="progress-msg" id="ttProgress"></div>
+        <div class="msg" id="ttMsg"></div>
+      </div>
+    </div>
   </section>
 </div>
 
@@ -364,6 +457,11 @@
     <div class="checks" id="bUpOpts" style="display:none">
       <label><input type="checkbox" id="bSynthetic" checked /> "변경되거나 합성된 콘텐츠"로 표시</label>
       <label><input type="checkbox" id="bComment" checked /> 제휴링크가 있으면 구매 링크 댓글 자동 작성</label>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="bIg" /> 인스타그램 릴스에도 올리기</label>
+      <label><input type="checkbox" id="bTt" /> 틱톡으로도 보내기</label>
+      <div style="font-size:12px;color:var(--muted)">인스타·틱톡 세부 옵션(댓글, 초안/바로 게시, 공개 범위 등)은 '한 개 만들기' 화면 6단계의 설정을 그대로 씁니다.</div>
     </div>
     <div class="msg" id="bUpMsg"></div>
     <div style="margin-top:16px"><button class="big" id="bStartBtn" disabled>🚀 일괄 제작 시작</button></div>
@@ -515,9 +613,11 @@ $("btnRender").onclick = async () => {
   state.localFiles.forEach(f => fd.append("images", f));
   if ($("bgm").files[0]) fd.append("bgm", $("bgm").files[0]);
   fd.append("payload", JSON.stringify({
-    script, product: { name: $("name").value, price: $("price").value },
+    script, product: { name: $("name").value, price: $("price").value, affiliateLink: $("aff").value.trim() },
     imageUrls: state.remoteImages, voice: $("voice").value, rate: $("rate").value,
     autoUpload: $("ytAuto").checked && ytState.connected ? ytOptions() : null,
+    autoInstagram: $("igAuto").checked && pState.ig.connected ? igOptions() : null,
+    autoTiktok: $("ttAuto").checked && pState.tt.connected && !pState.tt.error ? ttOptions() : null,
   }));
   $("btnRender").disabled = true;
   try {
@@ -538,26 +638,28 @@ async function poll(id) {
   msg("renderMsg", `완성! 길이 ${j.duration.toFixed(1)}초` + (j.warning ? " · " + j.warning : ""), j.warning ? "warn" : "ok");
   showVideo(j.video, uploadTextNow(), j.base, j.youtube);
   if (j.youtube) ytDone(j.youtube);
-  if (j.uploadError) msg("ytMsg", "자동 업로드 실패: " + j.uploadError);
+  if (j.instagram) igDone(j.instagram);
+  if (j.tiktok) ttDone(j.tiktok);
+  if (j.uploadError) msg("renderMsg", "자동 업로드 실패: " + j.uploadError);
   loadLib();
 }
 function uploadTextNow() {
   const s = readScript();
   return `${s.youtubeTitle}\n\n${s.description}\n\n${s.hashtags.join(" ")}`;
 }
-function showVideo(src, text, base, yt) {
+function showVideo(src, text, base, yt, ig, tt) {
   $("phone").innerHTML = `<video src="${src}" controls autoplay playsinline></video>`;
   $("meta").style.display = ""; $("uploadText").textContent = text; $("dl").href = src;
-  state.current = { base, fromEditor: base === state.lastRendered, yt };
-  updateUploadButton();
+  state.current = { base, fromEditor: base === state.lastRendered, yt, ig, tt };
+  updateUploadButton(); if (typeof updatePlatButtons === "function") updatePlatButtons();
 }
 $("btnCopy").onclick = () => navigator.clipboard.writeText($("uploadText").textContent).then(() => $("btnCopy").textContent = "복사됨 ✓");
 
 async function loadLib() {
   const items = await (await fetch("/api/library")).json();
-  $("lib").innerHTML = items.slice(0, 15).map((it, i) => `<a href="#" data-i="${i}">▶ ${it.name}${it.youtube ? ' <span class="tag">업로드됨</span>' : ""}</a>`).join("") ||
+  $("lib").innerHTML = items.slice(0, 15).map((it, i) => `<a href="#" data-i="${i}">▶ ${it.name}${it.youtube ? ' <span class="tag">YT</span>' : ""}${it.instagram ? ' <span class="tag">IG</span>' : ""}${it.tiktok ? ' <span class="tag">TT</span>' : ""}</a>`).join("") ||
     `<div style="font-size:13px;color:var(--muted);padding-top:6px">아직 없음</div>`;
-  $("lib").querySelectorAll("a").forEach(a => a.onclick = (e) => { e.preventDefault(); const it = items[+a.dataset.i]; showVideo(it.video, it.uploadText, it.name, it.youtube); });
+  $("lib").querySelectorAll("a").forEach(a => a.onclick = (e) => { e.preventDefault(); const it = items[+a.dataset.i]; showVideo(it.video, it.uploadText, it.name, it.youtube, it.instagram, it.tiktok); });
 }
 loadLib();
 
@@ -739,6 +841,124 @@ if (qs.get("yt")) {
 }
 loadYt();
 
+// ================= 6. 인스타 · 틱톡 =================
+const pState = { ig: {}, tt: {} };
+const PRIV_KO = { PUBLIC_TO_EVERYONE: "전체 공개", MUTUAL_FOLLOW_FRIENDS: "맞팔 친구", FOLLOWER_OF_CREATOR: "팔로워", SELF_ONLY: "나만 보기" };
+async function postJson(path, body) { return api(path, body || {}); }
+async function pollJob(id, bar, prog, onDone, onErr) {
+  const j = await (await fetch("/api/jobs/" + id)).json();
+  $(bar).style.width = (j.progress || 0) + "%"; $(prog).textContent = j.message || "";
+  if (j.status === "running") return setTimeout(() => pollJob(id, bar, prog, onDone, onErr), 1200);
+  j.status === "error" ? onErr(j.message) : onDone(j.result);
+}
+function platBody() {
+  const c = state.current, body = { name: c.base };
+  if (c.fromEditor) { const s = readScript(); Object.assign(body, { title: s.youtubeTitle, description: s.description, hashtags: s.hashtags }); }
+  return body;
+}
+
+async function loadIg() {
+  const s = pState.ig = await (await fetch("/api/instagram/status")).json();
+  $("igDot").className = "dot" + (s.connected && !s.error ? " on" : "");
+  $("igWho").innerHTML = !s.connected ? "연결되지 않음" :
+    `<b>@${escHtml(s.username)}</b>` + (s.quota ? ` · 오늘 ${s.quota.used}/${s.quota.total}개 게시` : "") +
+    (s.error ? `<br/><span style="color:#8f1d1b">${escHtml(s.error)}</span>` : "") + (s.longLived ? "" : ' <span style="color:#8a6d00">(단기 토큰)</span>');
+  $("igSetup").style.display = s.connected ? "none" : "";
+  $("igOpts").style.display = s.connected ? "" : "none";
+  $("igDisconnect").style.display = s.connected ? "" : "none";
+  $("igAccWrap").style.display = s.accounts?.length > 1 ? "" : "none";
+  $("igAcc").innerHTML = (s.accounts || []).map(a => `<option value="${a.igUserId}" ${a.igUserId === s.selected ? "selected" : ""}>@${escHtml(a.username)} (${escHtml(a.pageName)})</option>`).join("");
+  updatePlatButtons();
+}
+$("igConnect").onclick = async () => {
+  $("igConnect").disabled = true; msg("igMsg", "");
+  try {
+    await postJson("/api/instagram/connect", { token: $("igToken").value, appId: $("igAppId").value.trim(), appSecret: $("igAppSecret").value.trim() });
+    $("igToken").value = $("igAppSecret").value = "";
+    msg("igMsg", "인스타그램이 연결되었습니다.", "ok"); await loadIg();
+  } catch (e) { msg("igMsg", e.message); }
+  $("igConnect").disabled = false;
+};
+$("igAcc").onchange = async () => { await postJson("/api/instagram/select", { igUserId: $("igAcc").value }); loadIg(); };
+$("igDisconnect").onclick = async () => { if (confirm("인스타그램 연결을 해제할까요?")) { await postJson("/api/instagram/disconnect"); loadIg(); } };
+function igOptions() {
+  const link = $("aff").value.trim();
+  return { shareToFeed: $("igFeed").checked, comment: $("igComment").checked && link ? `👉 구매 링크: ${link}\n이 포스팅은 제휴 마케팅 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.` : undefined };
+}
+function igDone(r) {
+  $("igMsg").className = "msg show ok";
+  $("igMsg").innerHTML = `릴스 게시 완료! <a class="yt-link" href="${r.url}" target="_blank">${escHtml(r.url)}</a>` + (r.comment ? `<br/>댓글: ${escHtml(r.comment)}` : "");
+  if (state.current) state.current.ig = r; updatePlatButtons(); loadLib();
+}
+$("igUpload").onclick = async () => {
+  if (!state.current?.base) return;
+  $("igUpload").disabled = true; msg("igMsg", "");
+  try {
+    const { jobId } = await postJson("/api/instagram/upload", { ...platBody(), ...igOptions() });
+    pollJob(jobId, "igBar", "igProgress", igDone, (m) => { msg("igMsg", "업로드 실패: " + m); updatePlatButtons(); });
+  } catch (e) { msg("igMsg", e.message); updatePlatButtons(); }
+};
+
+async function loadTt() {
+  const s = pState.tt = await (await fetch("/api/tiktok/status")).json();
+  $("ttRedirect").textContent = s.redirectUri;
+  $("ttDot").className = "dot" + (s.connected && !s.error ? " on" : "");
+  $("ttWho").innerHTML = !s.configured ? "앱 설정 필요" : !s.connected ? "계정이 연결되지 않음" :
+    s.error ? `<span style="color:#8f1d1b">${escHtml(s.error)}</span>` : `<b>@${escHtml(s.username)}</b> ${escHtml(s.nickname || "")}`;
+  $("ttSetup").style.display = s.configured ? "none" : "";
+  $("ttConnect").style.display = s.configured && !s.connected ? "" : "none";
+  $("ttDisconnect").style.display = s.connected ? "" : "none";
+  $("ttOpts").style.display = s.connected ? "" : "none";
+  const opts = s.privacyOptions?.length ? s.privacyOptions : ["SELF_ONLY"];
+  $("ttPrivacy").innerHTML = opts.map(o => `<option value="${o}" ${o === "SELF_ONLY" ? "selected" : ""}>${PRIV_KO[o] || o}</option>`).join("");
+  ttModeChanged(); updatePlatButtons();
+}
+function ttModeChanged() {
+  const direct = $("ttMode").value === "direct";
+  $("ttPrivWrap").style.display = direct ? "" : "none";
+  $("ttHint").textContent = direct
+    ? "심사(audit) 전 앱은 '나만 보기'로만 게시되고 틱톡 계정이 비공개여야 합니다. 하루 최대 5명까지 게시할 수 있습니다."
+    : "틱톡 앱 알림(받은편지함)으로 초안이 갑니다. 앱에서 열어 음악·공개 범위를 정하고 게시하면 됩니다. 심사 없이도 공개 게시가 가능한 방식입니다.";
+}
+$("ttMode").onchange = ttModeChanged;
+$("ttSave").onclick = async () => {
+  try { await postJson("/api/tiktok/app", { clientKey: $("ttKey").value, clientSecret: $("ttSecret").value }); $("ttSecret").value = ""; loadTt(); }
+  catch (e) { msg("ttMsg", e.message); }
+};
+$("ttConnect").onclick = () => location.href = "/auth/tiktok";
+$("ttDisconnect").onclick = async () => { if (confirm("틱톡 연결을 해제할까요?")) { await postJson("/api/tiktok/disconnect"); loadTt(); } };
+function ttOptions() {
+  return { mode: $("ttMode").value, privacy: $("ttPrivacy").value, aigc: $("ttAigc").checked,
+    brandContent: $("ttBrand").checked && Boolean($("aff").value.trim()) };
+}
+function ttDone(r) {
+  $("ttMsg").className = "msg show ok";
+  $("ttMsg").innerHTML = (r.url ? `게시됨: <a class="yt-link" href="${r.url}" target="_blank">${escHtml(r.url)}</a>` : r.mode === "inbox" ? "초안을 보냈습니다." : "틱톡으로 보냈습니다.") + ` ${escHtml(r.note || "")}`;
+  if (state.current) state.current.tt = r; updatePlatButtons(); loadLib();
+}
+$("ttUpload").onclick = async () => {
+  if (!state.current?.base) return;
+  const o = ttOptions();
+  if (o.mode === "direct" && o.brandContent && o.privacy === "SELF_ONLY" && !confirm("유료 파트너십 표시와 '나만 보기'를 함께 쓰면 틱톡이 거절할 수 있습니다. 계속할까요?")) return;
+  $("ttUpload").disabled = true; msg("ttMsg", "");
+  try {
+    const { jobId } = await postJson("/api/tiktok/upload", { ...platBody(), ...o });
+    pollJob(jobId, "ttBar", "ttProgress", ttDone, (m) => { msg("ttMsg", "전송 실패: " + m); updatePlatButtons(); });
+  } catch (e) { msg("ttMsg", e.message); updatePlatButtons(); }
+};
+function updatePlatButtons() {
+  const c = state.current;
+  $("igUpload").disabled = !(pState.ig.connected && c?.base && !c.ig);
+  $("igUpload").textContent = c?.ig ? "✓ 인스타에 올린 영상" : "⬆ 인스타에 올리기";
+  $("ttUpload").disabled = !(pState.tt.connected && !pState.tt.error && c?.base && !c.tt);
+  $("ttUpload").textContent = c?.tt ? "✓ 틱톡으로 보낸 영상" : "⬆ 틱톡으로 보내기";
+}
+if (qs.get("tt")) {
+  msg("ttMsg", qs.get("tt") === "connected" ? "틱톡 계정이 연결되었습니다." : "틱톡 연결이 취소되었습니다.", qs.get("tt") === "connected" ? "ok" : "warn");
+  history.replaceState(null, "", "/");
+}
+loadIg(); loadTt();
+
 // ================= CSV 일괄 제작 =================
 document.querySelectorAll(".modes button").forEach(b => b.onclick = () => {
   document.querySelectorAll(".modes button").forEach(x => x.classList.toggle("on", x === b));
@@ -792,9 +1012,14 @@ function checkUploadPlan() {
   if (n && !ytState.connected) warns.push("유튜브 계정이 연결되지 않았습니다. '한 개 만들기' 화면의 5단계에서 먼저 연결해 주세요. 지금 시작하면 영상만 만들어집니다.");
   if (n > 6) warns.push(`${n}개를 업로드합니다. 기본 API 할당량으로는 하루 약 6개까지만 올라가고, 한도를 넘으면 나머지는 '업로드 보류'로 남습니다. 남은 영상은 나중에 개별로 올릴 수 있습니다.`);
   if (mode === "schedule" && !$("bStart").value) warns.push("첫 공개 시각을 정해 주세요.");
+  if ($("bIg").checked && !pState.ig.connected) warns.push("인스타그램이 연결되지 않았습니다.");
+  if ($("bTt").checked && !pState.tt.connected) warns.push("틱톡이 연결되지 않았습니다.");
+  if ($("bTt").checked && $("ttMode").value === "direct") warns.push("틱톡 '바로 게시'는 심사 전 앱이면 '나만 보기'로만 올라갑니다.");
   msg("bUpMsg", warns.join(" "), "warn");
 }
 $("bUpload").onchange = checkUploadPlan;
+$("bIg").onchange = checkUploadPlan;
+$("bTt").onchange = checkUploadPlan;
 $("bStart").onchange = checkUploadPlan;
 
 $("bStartBtn").onclick = async () => {
@@ -810,6 +1035,8 @@ $("bStartBtn").onclick = async () => {
       mode: $("bUpload").value, startAt: $("bStart").value ? new Date($("bStart").value).toISOString() : undefined,
       intervalHours: +$("bInterval").value, synthetic: $("bSynthetic").checked, comment: $("bComment").checked,
     },
+    instagram: $("bIg").checked ? { enabled: true, comment: $("igComment").checked, shareToFeed: $("igFeed").checked } : undefined,
+    tiktok: $("bTt").checked ? { enabled: true, ...ttOptions() } : undefined,
   }));
   $("bStartBtn").disabled = true; $("bStartBtn").textContent = "파일 올리는 중…";
   try {
@@ -856,6 +1083,8 @@ function renderBatch(b) {
         <div style="font-size:12px;color:var(--muted);margin-top:3px">${escHtml(it.message || "")}</div>
         ${it.warning ? `<div class="w">⚠ ${escHtml(it.warning)}</div>` : ""}</td>
       <td>${it.video ? `<a href="#" data-v="${it.video}">▶ 영상</a> · <a href="${it.video}" download>받기</a>` : ""}
+        ${it.instagram ? `<br/><a class="yt-link" href="${it.instagram.url}" target="_blank">인스타</a>` : ""}
+        ${it.tiktok ? `<br/><span class="yt-link">${it.tiktok.url ? `<a class="yt-link" href="${it.tiktok.url}" target="_blank">틱톡</a>` : it.tiktok.mode === "inbox" ? "틱톡 초안 전송됨" : "틱톡 전송됨"}</span>` : ""}
         ${it.youtube ? `<br/><a class="yt-link" href="${it.youtube.url}" target="_blank">유튜브</a>${it.youtube.publishAt ? ` <span style="font-size:12px">(${new Date(it.youtube.publishAt).toLocaleString("ko-KR")} 공개)</span>` : ""}` : ""}</td></tr>`;
   }).join("") + "</table>";
   $("bRows").querySelectorAll("[data-v]").forEach(a => a.onclick = (e) => {

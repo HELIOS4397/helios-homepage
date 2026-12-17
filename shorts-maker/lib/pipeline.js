@@ -5,6 +5,8 @@ import { join, resolve } from "node:path";
 import { downloadImage } from "./scrape.js";
 import { renderShort } from "./render.js";
 import * as youtube from "./youtube.js";
+import * as instagram from "./instagram.js";
+import * as tiktok from "./tiktok.js";
 
 export const ROOT = resolve(import.meta.dirname, "..");
 export const WORK = resolve(ROOT, "work");
@@ -72,6 +74,54 @@ export async function uploadToYouTube(base, opts, job = {}) {
     onProgress: (p) => Object.assign(job, { progress: p, message: `유튜브 업로드 중 ${p}%` }),
   });
   meta.youtube = result;
+  await writeFile(metaFile, JSON.stringify(meta, null, 2));
+  return result;
+}
+
+async function readMeta(base) {
+  const metaFile = join(OUTPUT, base + ".json");
+  const meta = existsSync(metaFile) ? JSON.parse(await readFile(metaFile, "utf8")) : {};
+  return { meta, metaFile, s: meta.script || {}, file: join(OUTPUT, base + ".mp4") };
+}
+
+/** 인스타그램 릴스 업로드 → .json의 instagram 필드에 기록 */
+export async function uploadToInstagram(base, opts = {}, job = {}) {
+  const { meta, metaFile, s, file } = await readMeta(base);
+  if (meta.instagram?.id && !opts.force) throw new Error(`이미 인스타에 올린 영상입니다: ${meta.instagram.url}`);
+  const result = await instagram.uploadReel({
+    file,
+    title: opts.title ?? s.youtubeTitle,
+    description: opts.description ?? s.description,
+    hashtags: opts.hashtags ?? s.hashtags,
+    // true면 상품 링크로 댓글 자동 생성, 문자열이면 그대로 사용
+    comment: opts.comment === true ? (meta.product?.affiliateLink ? affiliateComment(meta.product.affiliateLink) : undefined) : opts.comment || undefined,
+    shareToFeed: opts.shareToFeed,
+    onProgress: (p, m) => Object.assign(job, { progress: p, message: m }),
+  });
+  meta.instagram = result;
+  await writeFile(metaFile, JSON.stringify(meta, null, 2));
+  return result;
+}
+
+/** 틱톡 업로드(초안 또는 바로 게시) → .json의 tiktok 필드에 기록 */
+export async function uploadToTikTok(base, opts = {}, job = {}) {
+  const { meta, metaFile, s, file } = await readMeta(base);
+  if (meta.tiktok?.publishId && !opts.force) throw new Error("이미 틱톡으로 보낸 영상입니다");
+  const st = await tiktok.status();
+  const result = await tiktok.uploadVideo({
+    file,
+    mode: opts.mode || "inbox",
+    privacy: opts.privacy,
+    aigc: opts.aigc,
+    brandContent: opts.brandContent ?? Boolean(meta.product?.affiliateLink),
+    duration: opts.duration,
+    username: st.username,
+    title: opts.title ?? s.youtubeTitle,
+    description: opts.description ?? s.description,
+    hashtags: opts.hashtags ?? s.hashtags,
+    onProgress: (p, m) => Object.assign(job, { progress: p, message: m }),
+  });
+  meta.tiktok = result;
   await writeFile(metaFile, JSON.stringify(meta, null, 2));
   return result;
 }
