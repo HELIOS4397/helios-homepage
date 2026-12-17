@@ -42,9 +42,9 @@ export ANTHROPIC_API_KEY=sk-ant-... # Windows PowerShell: $env:ANTHROPIC_API_KEY
 
 기본 모델은 `claude-opus-5-5`이며 `CLAUDE_MODEL` 환경변수로 바꿀 수 있습니다.
 
-## 🏢 AI 오피스 (픽셀아트 사무실)
+## 🏢 AI 오피스 (일러스트 사무실 · 안드로이드 로봇)
 
-제작 과정을 **픽셀아트 사무실 속 로봇 에이전트들**로 보여 줍니다. 실제 작업이 진행되면 대표가 팀장에게 지시하고, 팀장은 팀원 로봇 자리로 걸어가 일을 맡기고, 팀원끼리 결과물을 넘기며 협업한 뒤 보고하는 모습이 실시간으로 움직입니다.
+제작 과정을 **아늑한 사무실 속 안드로이드 로봇 에이전트들**로 보여 줍니다. 실제 작업이 진행되면 대표가 팀장에게 지시하고, 팀장은 팀원 로봇 자리로 걸어가 일을 맡기고, 팀원끼리 결과물을 넘기며 협업한 뒤 보고하는 모습이 실시간으로 움직입니다.
 
 | 팀 | 팀장 | 팀원 로봇 (실제로 하는 일) |
 |---|---|---|
@@ -59,7 +59,17 @@ export ANTHROPIC_API_KEY=sk-ant-... # Windows PowerShell: $env:ANTHROPIC_API_KEY
 - **▶ 시연 보기:** 실제 작업 없이 상품 하나가 기획 → 제작 → 배포되는 흐름을 미리 볼 수 있습니다.
 - 한가할 때는 로봇들이 커피를 마시러 가거나 잡담을 합니다.
 
-동작 방식: 서버가 작업 진행 메시지(대본, 렌더링 장면, 업로드 % 등)를 어느 로봇의 일인지 분류해 `/api/office/stream`(Server-Sent Events)으로 내보내고(`lib/office.js`), 화면(`public/office.html`)이 이를 로봇의 이동·대화 애니메이션으로 바꿉니다. 그림은 모두 코드로 그린 픽셀아트라 외부 이미지가 필요 없습니다.
+동작 방식: 서버가 작업 진행 메시지(대본, 렌더링 장면, 업로드 % 등)를 어느 로봇의 일인지 분류해 `/api/office/stream`(Server-Sent Events)으로 내보내고(`lib/office.js`), 화면(`public/office.html`)이 이를 로봇의 이동·대화 애니메이션으로 바꿉니다. 기본 그림은 코드로 그린 일러스트(나무 바닥, 팀별 러그, 창문 햇살, 하얀 안드로이드 로봇)라 외부 이미지 없이도 바로 보입니다.
+
+### 🎨 ChatGPT로 사무실 꾸미기
+
+ChatGPT 이미지 생성으로 가구와 안드로이드 로봇 그림(로봇 13 + 가구 9 = 22장)을 새로 그려 사무실에 입힐 수 있습니다. 위의 **Codex CLI 로그인**이 되어 있어야 합니다.
+
+- **화면에서:** AI 오피스의 **🎨 ChatGPT로 꾸미기** → [✨ 없는 그림 만들기] / [선택한 것 다시 만들기] / [전부 새로 만들기]. 만드는 동안 이미지봇이 일하고, 한 묶음이 끝날 때마다 바로 사무실에 반영됩니다. [기본 그림으로]를 누르면 되돌립니다.
+- **터미널에서:** `npm run office-art` (전부), `npm run office-art -- --missing` (없는 것만), `npm run office-art -- robot_director prop_desk` (골라서).
+- **시간:** 한 장에 30초~1분, 전체 약 15~25분. ChatGPT 요금제의 이미지 생성 한도를 씁니다.
+- 대표 로봇과 책상을 먼저 그린 뒤 나머지는 그 그림을 **화풍 기준**으로 넘겨 통일감을 맞춥니다. 배경(투명/초록/체크무늬)은 자동으로 지우고 크기를 맞춰 `office-art/`에 저장합니다 (원본은 `work/office-art-raw/`).
+- 로봇은 브랜드 마스코트가 아닌 **오리지널 휴머노이드 안드로이드**로, 글자·로고 없이 그리도록 요청합니다. 그림이 마음에 안 들면 그 칸만 골라 다시 만들면 됩니다.
 
 ## ChatGPT로 이미지 만들기 (Codex CLI)
 
@@ -200,7 +210,7 @@ codex login status          # "Logged in using ChatGPT" 가 나오면 준비 끝
 
 ```
 shorts-maker/
-├─ server.js          # Express 서버, API (/api/scrape, /api/script, /api/render, /api/jobs/:id, /api/library, /api/youtube/*, /api/instagram/*, /api/tiktok/*, /api/imagegen, /api/office/stream)
+├─ server.js          # Express 서버, API (/api/scrape, /api/script, /api/render, /api/jobs/:id, /api/library, /api/youtube/*, /api/instagram/*, /api/tiktok/*, /api/imagegen, /api/office/stream, /api/office/art)
 ├─ lib/scrape.js      # 상품 페이지 분석
 ├─ lib/script.js      # Claude 대본 생성 + 템플릿 대본
 ├─ lib/tts.js         # Edge TTS 음성
@@ -210,12 +220,16 @@ shorts-maker/
 ├─ lib/tiktok.js      # 틱톡 연결(PKCE) + 초안/바로 게시
 ├─ lib/imagegen.js    # ChatGPT(Codex CLI) 이미지 생성
 ├─ lib/office.js      # AI 오피스: 작업 진행 → 에이전트 지시·협업 이벤트(SSE)
+├─ lib/officeArt.js   # AI 오피스 그림: ChatGPT로 로봇·가구 그리기, manifest 관리
+├─ lib/sprite.js      # 생성 그림 배경 지우기·잘라 내기·크기 맞추기
 ├─ lib/references.js  # 레퍼런스 공식: 기본 공식, 인기 쇼츠 검색, 분석
 ├─ lib/pipeline.js    # 영상 한 편 만들기·업로드 공통 처리
 ├─ lib/batch.js       # CSV 일괄 제작
 ├─ public/index.html  # 웹 UI
-├─ public/office.html # AI 오피스 (픽셀아트 사무실, 로봇 에이전트, 말풍선 실행창)
+├─ public/office.html # AI 오피스 (일러스트 사무실, 안드로이드 로봇, 말풍선 실행창, 꾸미기)
 ├─ scripts/fetch-fonts.js
+├─ scripts/office-art.js # npm run office-art
+├─ office-art/        # ChatGPT가 그린 사무실 그림 (없으면 기본 그림)
 ├─ fonts/             # Noto Sans KR (npm install 시 자동 다운로드)
 ├─ work/              # 작업 임시 파일
 └─ output/            # 완성 영상 + 업로드 문구

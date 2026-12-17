@@ -17,6 +17,7 @@ import * as instagram from "./lib/instagram.js";
 import * as tiktok from "./lib/tiktok.js";
 import * as imagegen from "./lib/imagegen.js";
 import * as office from "./lib/office.js";
+import * as officeArt from "./lib/officeArt.js";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
@@ -24,6 +25,7 @@ app.use(express.static(join(ROOT, "public")));
 app.use("/output", express.static(OUTPUT));
 app.use("/gen", express.static(join(WORK, "gen")));
 app.use("/fonts", express.static(FONTS_DIR));
+app.use("/office-art", express.static(officeArt.ART_DIR));
 
 // AI 오피스 실시간 이벤트 (Server-Sent Events)
 app.get("/api/office/stream", office.stream);
@@ -419,6 +421,35 @@ app.post("/api/imagegen", upload.array("refs", 4), async (req, res) => {
   } catch (e) {
     Object.assign(job, { status: "error", message: e.message });
   }
+});
+
+// ---------------- AI 오피스 꾸미기 (ChatGPT로 가구·로봇 그림 생성) ----------------
+let artJobId = null;
+app.get("/api/office/art", async (_req, res) => {
+  res.json({ ...(await officeArt.artStatus()), running: officeArt.isRunning(), jobId: officeArt.isRunning() ? artJobId : null });
+});
+app.post("/api/office/art", async (req, res) => {
+  if (officeArt.isRunning()) return res.status(409).json({ error: "이미 사무실 그림을 만드는 중입니다", jobId: artJobId });
+  const st = await imagegen.status({ fresh: true });
+  if (!st.installed || !st.loggedIn) return res.status(400).json({ error: st.message });
+  const { ids, missingOnly } = req.body || {};
+  const id = randomUUID().slice(0, 8);
+  const job = office.track({ id, status: "running", progress: 0, message: "ChatGPT로 사무실 그림 준비 중", createdAt: Date.now() }, { kind: "officeart", title: "사무실 리모델링" });
+  jobs.set(id, job);
+  artJobId = id;
+  res.json({ jobId: id });
+  try {
+    const r = await officeArt.generateArt({ ids, missingOnly, onProgress: (p, m) => Object.assign(job, { progress: p, message: m }) });
+    job.result = r;
+    Object.assign(job, { status: "done", progress: 100, message: `${r.made}/${r.total}장 완성` + (r.failed.length ? ` · 실패: ${r.failed.join(" / ")}` : "") });
+  } catch (e) {
+    Object.assign(job, { status: "error", message: e.message });
+  }
+});
+app.delete("/api/office/art", async (_req, res) => {
+  if (officeArt.isRunning()) return res.status(409).json({ error: "그림을 만드는 중에는 되돌릴 수 없습니다" });
+  await officeArt.resetArt();
+  res.json({ ok: true });
 });
 
 app.get("/api/jobs/:id", (req, res) => {

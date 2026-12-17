@@ -277,7 +277,7 @@ function friendlyError(text, code) {
  * @param {(pct:number,msg:string)=>void} [o.onProgress]
  * @returns {Promise<{file:string,label:string,prompt:string}[]>}
  */
-async function generateNow({ items, refs = [], outDir, onProgress }) {
+async function generateNow({ items, refs = [], outDir, onProgress, refNote = "They show the real product." }) {
   if (!items?.length) throw new Error("만들 이미지가 없습니다");
   const st = await status({ fresh: true });
   if (!st.installed || !st.loggedIn) throw new Error(st.message);
@@ -294,7 +294,7 @@ async function generateNow({ items, refs = [], outDir, onProgress }) {
     `After generating, copy each image into the current working directory with exactly these file names: ${names.join(", ")}.`,
     `Do not create or edit any other files, do not write code, and do not use the CLI fallback or OPENAI_API_KEY.`,
     `If the built-in image_gen tool is not available, reply with exactly IMAGEGEN_UNAVAILABLE and stop.`,
-    refPaths.length ? `Reference images are attached (${refPaths.length}). They show the real product.` : "",
+    refPaths.length ? `Reference images are attached (${refPaths.length}). ${refNote}` : "",
     "",
     ...items.map((it, i) => `### Item ${i + 1} → ${names[i]}\n${it.prompt}\n`),
   ]

@@ -51,6 +51,7 @@ const TEAM_TASK = {
 // 작업 종류별로 대표가 팀장에게 하는 말 (없으면 TEAM_TASK)
 const KIND_TASK = {
   imagegen: "연출 이미지가 필요해요.",
+  officeart: "사무실 리모델링 그림 부탁해요! 🎨",
   script: "대본 준비해 주세요.",
   scrape: "상품 조사 부탁해요.",
   reference: "트렌드 분석 부탁해요.",
@@ -78,7 +79,7 @@ export function classify(msg = "") {
   if (/유튜브/.test(m)) return ["yt"];
   if (/인스타|릴스/.test(m)) return ["ig"];
   if (/틱톡/.test(m)) return ["tt"];
-  if (/ChatGPT|AI 이미지|이미지 \d+\/\d+장|이미지 \d+장/.test(m)) return ["painter"];
+  if (/ChatGPT|AI 이미지|이미지 \d+\/\d+장|이미지 \d+장|사무실 그림/.test(m)) return ["painter"];
   if (/음성·영상|장면 \d+\/\d+/.test(m)) return ["editor", "voice"];
   if (/음성|나레이션|녹음/.test(m)) return ["voice"];
   if (/클립|자막|합성|렌더|인코딩|영상 제작|영상 만드/.test(m)) return ["editor"];
@@ -89,7 +90,7 @@ export function classify(msg = "") {
 }
 
 const DEFAULT = {
-  render: ["editor", "voice"], imagegen: ["painter"], youtube: ["yt"], instagram: ["ig"], tiktok: ["tt"],
+  render: ["editor", "voice"], imagegen: ["painter"], officeart: ["painter"], youtube: ["yt"], instagram: ["ig"], tiktok: ["tt"],
   batch: ["scout"], scrape: ["scout"], script: ["writer"], reference: ["analyst"],
 };
 
@@ -236,6 +237,7 @@ function summary(kind, title, o) {
       (ups.length ? ` · ${ups.join("·")} 업로드 완료` : "") + (o.uploadError ? " · 업로드 일부 실패" : "");
   }
   if (kind === "imagegen") return `이미지 ${o.result?.images?.length ?? ""}장 완성했어요.`;
+  if (kind === "officeart") return `사무실 리모델링 끝! 그림 ${o.result?.made ?? ""}장 새로 걸었어요.`;
   if (kind === "batch") return `「${title}」 ${o.message || "완료"}`;
   return `「${title}」 ${o.message && o.message !== "완료" ? o.message : "업로드 완료"}`;
 }
