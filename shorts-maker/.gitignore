@@ -4,3 +4,4 @@ output/
 fonts/*.ttf
 .env
 credentials/
+references/

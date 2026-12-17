@@ -75,6 +75,30 @@
   .guide { font-size: 13px; color: var(--muted); background: #faf7f0; border: 1px dashed var(--line); border-radius: 10px; padding: 12px 16px; margin-top: 12px; }
   .guide ol { margin: 6px 0 0; padding-left: 20px; }
   .guide code { background: #efe9dc; padding: 0 4px; border-radius: 4px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 2px solid var(--ink); }
+  .tabs button { background: transparent; color: var(--muted); border: 0; border-radius: 8px 8px 0 0; padding: 8px 14px; }
+  .tabs button.on { background: var(--ink); color: #fff; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .card { border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; background: #fff; cursor: pointer; font-size: 13px; position: relative; }
+  .card:hover { border-color: var(--ink); }
+  .card.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+  .card h4 { margin: 0 0 4px; font-size: 15px; }
+  .card .f { color: var(--muted); margin-top: 6px; }
+  .card .f b { color: var(--ink); }
+  .card .del { position: absolute; right: 6px; top: 6px; padding: 0 7px; font-size: 12px; background: transparent; color: var(--muted); border: 0; }
+  .vids { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+  .vid { border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; font-size: 12px; cursor: pointer; }
+  .vid.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+  .vid img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; background: #ddd; }
+  .vid .t { padding: 6px 8px 0; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .vid .s { padding: 3px 8px 8px; color: var(--muted); }
+  .vid .s b { color: var(--accent); }
+  .detail { margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 14px 16px; font-size: 13px; }
+  .detail table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+  .detail td { border-top: 1px solid var(--line); padding: 5px 6px; vertical-align: top; }
+  .detail td:first-child { width: 26px; font-weight: 800; }
+  .detail td.sec { width: 46px; color: var(--muted); text-align: right; }
+  .detail .refs a { color: var(--ink); margin-right: 10px; }
   .tag { font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--accent2); font-weight: 700; margin-left: 6px; }
 </style>
 </head>
@@ -114,9 +138,45 @@
     <div class="imgs" id="imgs"></div>
   </section>
 
-  <!-- STEP 2 -->
+  <!-- STEP 2: 레퍼런스 -->
   <section class="step">
-    <h2><span class="n">2</span>AI 대본</h2>
+    <h2><span class="n">2</span>레퍼런스 공식 <span style="font-weight:500;color:var(--muted);font-size:13px">잘 된 쇼츠 따라 하기</span></h2>
+    <p class="hint">조회수가 크게 나온 쇼핑 쇼츠의 훅·장면 흐름·호흡·제목 공식을 골라 대본에 적용합니다. 문장은 베끼지 않고 구조만 가져옵니다.</p>
+    <div class="tabs">
+      <button class="on" data-tab="tabPreset">기본 공식</button>
+      <button data-tab="tabFind">잘 된 쇼츠 찾아서 분석</button>
+      <button data-tab="tabSaved">내 공식 <span id="savedCount"></span></button>
+    </div>
+
+    <div id="tabPreset" class="tab"><div class="cards" id="presetCards"></div></div>
+
+    <div id="tabFind" class="tab" style="display:none">
+      <div class="row3">
+        <div><label>검색어 (카테고리)</label><input type="text" id="refQuery" value="추천템" placeholder="예) 주방 꿀템, 다이소, 캠핑템" /></div>
+        <div><label>기간</label><select id="refDays"><option value="30">최근 30일</option><option value="90" selected>최근 90일</option><option value="180">최근 6개월</option><option value="365">최근 1년</option></select></div>
+        <div><label>최소 조회수</label><select id="refMin"><option value="300000">30만 이상</option><option value="1000000" selected>100만 이상</option><option value="3000000">300만 이상</option><option value="10000000">1000만 이상</option></select></div>
+      </div>
+      <div style="margin-top:10px" class="inline"><button id="btnRefSearch">🔍 유튜브에서 찾기</button>
+        <span style="font-size:12px;color:var(--muted);align-self:center">검색 1회에 유튜브 API 할당량 100이 듭니다</span></div>
+      <label>또는 알고 있는 영상 주소 붙여넣기 (여러 개 가능)</label>
+      <div class="inline"><input type="text" id="refUrls" placeholder="https://youtube.com/shorts/... https://youtu.be/..." /><button class="ghost" id="btnRefLookup">불러오기</button></div>
+      <div class="msg" id="refMsg"></div>
+      <div class="vids" id="vids"></div>
+      <div id="analyzeBox" style="display:none">
+        <label>영상을 보고 적은 메모 / 대사 (선택, 넣으면 분석이 훨씬 정확해짐)</label>
+        <textarea id="refNotes" placeholder="예) 첫 장면에 결과물 먼저 보여주고 '이거 5초 컷'이라고 말함, 가격은 마지막에 큰 자막으로..."></textarea>
+        <div style="margin-top:10px"><button id="btnAnalyze">✨ 선택한 <span id="selCount">0</span>개 영상 분석해서 공식 만들기</button></div>
+      </div>
+    </div>
+
+    <div id="tabSaved" class="tab" style="display:none"><div class="cards" id="savedCards"></div></div>
+
+    <div class="detail" id="refDetail" style="display:none"></div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="step">
+    <h2><span class="n">3</span>AI 대본</h2>
     <p class="hint">훅 → 문제 → 해결 → 장점 → 가격 → 구매 유도 흐름으로 대본을 만듭니다. 생성 후 자유롭게 수정하세요.</p>
     <div class="row3">
       <div><label>말투</label>
@@ -127,7 +187,7 @@
           <option value="info">차분한 정보형</option>
         </select></div>
       <div><label>장면 수</label>
-        <select id="sceneCount"><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option></select></div>
+        <select id="sceneCount"><option value="0">공식대로</option><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></div>
       <div><label>목표 길이</label>
         <select id="duration"><option value="20">약 20초</option><option value="30" selected>약 30초</option><option value="45">약 45초</option><option value="58">약 58초</option></select></div>
     </div>
@@ -152,7 +212,7 @@
 
   <!-- STEP 3 -->
   <section class="step">
-    <h2><span class="n">3</span>음성 · 영상 만들기</h2>
+    <h2><span class="n">4</span>음성 · 영상 만들기</h2>
     <p class="hint">무료 Edge AI 음성(한국어)으로 나레이션을 만들고, 이미지에 줌 효과·자막을 입혀 1080×1920 MP4로 렌더링합니다.</p>
     <div class="row3">
       <div><label>AI 목소리</label><select id="voice"></select></div>
@@ -168,7 +228,7 @@
 
   <!-- STEP 4 -->
   <section class="step">
-    <h2><span class="n">4</span>유튜브 업로드</h2>
+    <h2><span class="n">5</span>유튜브 업로드</h2>
     <p class="hint">구글 계정을 한 번 연결해 두면, 완성된 쇼츠를 제목·설명·해시태그와 함께 바로 올리거나 예약 공개할 수 있습니다.</p>
     <div class="yt-box">
       <span class="dot" id="ytDot"></span>
@@ -293,7 +353,7 @@ function product() {
     name: $("name").value.trim(), price: $("price").value.trim(), features: $("features").value,
     target: $("target").value.trim(), affiliateLink: $("aff").value.trim(), description: $("desc").value,
     tone: $("tone").value, sceneCount: +$("sceneCount").value, duration: +$("duration").value,
-    imageCount: allImages().length,
+    imageCount: allImages().length, referenceId: refState.selected?.id,
   };
 }
 function imageOptions(sel) {
@@ -335,8 +395,8 @@ $("btnScript").onclick = async () => {
     $("scenes").innerHTML = ""; s.scenes.forEach(sc => $("scenes").appendChild(sceneRow(sc))); renumber();
     $("ytTitle").value = s.youtubeTitle || ""; $("ytDesc").value = s.description || ""; $("ytTags").value = (s.hashtags || []).join(" ");
     if (s.warning) msg("scriptMsg", s.warning, "warn");
-    else msg("scriptMsg", s.source === "claude" ? "Claude가 대본을 작성했습니다. 수정 후 영상을 만들어 보세요." :
-      "템플릿 대본입니다. ANTHROPIC_API_KEY를 설정하면 AI가 상품 맞춤 대본을 씁니다.", s.source === "claude" ? "ok" : "warn");
+    else msg("scriptMsg", (s.referenceName ? `[${s.referenceName}] 공식 적용 · ` : "") + (s.source === "claude" ? "Claude가 대본을 작성했습니다. 수정 후 영상을 만들어 보세요." :
+      "템플릿 대본입니다. ANTHROPIC_API_KEY를 설정하면 AI가 상품 맞춤 대본을 씁니다."), s.source === "claude" ? "ok" : "warn");
   } catch (e) { msg("scriptMsg", e.message); }
   $("btnScript").disabled = false; $("btnScript").textContent = "✨ AI 대본 다시 생성";
 };
@@ -397,6 +457,110 @@ async function loadLib() {
   $("lib").querySelectorAll("a").forEach(a => a.onclick = (e) => { e.preventDefault(); const it = items[+a.dataset.i]; showVideo(it.video, it.uploadText, it.name, it.youtube); });
 }
 loadLib();
+
+// ---- 2. 레퍼런스 ----
+const refState = { presets: [], saved: [], selected: null, found: [], picked: new Set() };
+const fmt = (n) => n >= 1e8 ? (n / 1e8).toFixed(1) + "억" : n >= 1e4 ? Math.round(n / 1e4).toLocaleString() + "만" : (n || 0).toLocaleString();
+const escHtml = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".tab").forEach(t => t.style.display = t.id === b.dataset.tab ? "" : "none");
+});
+function cardHtml(p, deletable) {
+  return `<div class="card ${refState.selected?.id === p.id ? "sel" : ""}" data-id="${p.id}">
+    ${deletable ? `<button class="del" data-del="${p.id}" title="삭제">✕</button>` : ""}
+    <h4>${escHtml(p.name)}</h4><div>${escHtml(p.summary)}</div>
+    <div class="f"><b>훅</b> ${escHtml(p.hookFormula)}</div>
+    <div class="f"><b>장면</b> ${p.structure?.length || "-"}개 · 약 ${Math.round((p.structure || []).reduce((a, b) => a + (b.seconds || 0), 0))}초
+      ${p.references ? ` · 레퍼런스 ${p.references.length}개` : ""}</div></div>`;
+}
+function renderRefCards() {
+  $("presetCards").innerHTML = `<div class="card ${!refState.selected ? "sel" : ""}" data-id=""><h4>선택 안 함</h4><div>기본 대본 구조(문제 → 해결 → 장점 → 가격 → CTA)를 사용합니다.</div></div>` +
+    refState.presets.map(p => cardHtml(p)).join("");
+  $("savedCards").innerHTML = refState.saved.map(p => cardHtml(p, true)).join("") ||
+    `<div style="font-size:13px;color:var(--muted)">아직 없습니다. "잘 된 쇼츠 찾아서 분석" 탭에서 만들어 보세요.</div>`;
+  $("savedCount").textContent = refState.saved.length ? `(${refState.saved.length})` : "";
+  document.querySelectorAll(".card[data-id]").forEach(c => c.onclick = (e) => {
+    if (e.target.dataset.del) return;
+    selectPattern([...refState.presets, ...refState.saved].find(p => p.id === c.dataset.id) || null);
+  });
+  document.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    if (!confirm("이 공식을 삭제할까요?")) return;
+    await fetch("/api/references/" + b.dataset.del, { method: "DELETE" });
+    if (refState.selected?.id === b.dataset.del) refState.selected = null;
+    loadRefs();
+  });
+}
+function selectPattern(p) {
+  refState.selected = p;
+  renderRefCards();
+  const d = $("refDetail");
+  if (!p) { d.style.display = "none"; return; }
+  if (p.structure?.length && [...$("sceneCount").options].some(o => +o.value === p.structure.length)) $("sceneCount").value = "0";
+  d.style.display = "";
+  d.innerHTML = `<b style="font-size:15px">✔ 적용할 공식: ${escHtml(p.name)}</b>
+    <div style="margin-top:4px">${escHtml(p.summary)}</div>
+    <table>${(p.structure || []).map((b, i) => `<tr><td>${i + 1}</td><td><b>${escHtml(b.beat)}</b> · ${escHtml(b.purpose)}</td><td class="sec">${b.seconds}초</td></tr>`).join("")}</table>
+    <div><b>훅 공식</b> ${escHtml(p.hookFormula)} <span style="color:var(--muted)">예) ${escHtml((p.hookExamples || []).join(" / "))}</span></div>
+    <div><b>제목 공식</b> ${escHtml(p.titleFormula)} · <b>자막</b> ${escHtml(p.captionStyle)}</div>
+    <div><b>왜 잘 되나</b> ${escHtml(p.whyItWorks)}</div>
+    ${p.cautions ? `<div><b>주의</b> ${escHtml(p.cautions)}</div>` : ""}
+    ${p.references ? `<div class="refs" style="margin-top:6px"><b>레퍼런스</b> ${p.references.map(r => `<a href="${r.url}" target="_blank">${escHtml(r.title.slice(0, 24))} (${fmt(r.views)})</a>`).join("")}</div>` : ""}`;
+}
+async function loadRefs() {
+  const r = await (await fetch("/api/references")).json();
+  refState.presets = r.presets; refState.saved = r.saved;
+  if (refState.selected) refState.selected = [...r.presets, ...r.saved].find(p => p.id === refState.selected.id) || null;
+  renderRefCards();
+}
+function renderVids() {
+  $("vids").innerHTML = refState.found.map((v, i) => {
+    const days = Math.max(1, Math.round((Date.now() - new Date(v.publishedAt)) / 864e5));
+    return `<div class="vid ${refState.picked.has(v.id) ? "sel" : ""}" data-i="${i}">
+      <img src="${v.thumbnail}" referrerpolicy="no-referrer" loading="lazy"/>
+      <div class="t">${escHtml(v.title)}</div>
+      <div class="s"><b>${fmt(v.views)}회</b> · ${days}일 전 · ${v.duration}초<br/>좋아요 ${(v.likes / Math.max(1, v.views) * 100).toFixed(1)}% · <a href="${v.url}" target="_blank" onclick="event.stopPropagation()">보기</a></div></div>`;
+  }).join("");
+  document.querySelectorAll(".vid").forEach(el => el.onclick = () => {
+    const v = refState.found[+el.dataset.i];
+    refState.picked.has(v.id) ? refState.picked.delete(v.id) : refState.picked.add(v.id);
+    renderVids();
+  });
+  $("analyzeBox").style.display = refState.found.length ? "" : "none";
+  $("selCount").textContent = refState.picked.size;
+}
+async function refFetch(path, body, btn) {
+  btn.disabled = true; msg("refMsg", "");
+  try { return await api(path, body); }
+  catch (e) { msg("refMsg", e.message); return null; }
+  finally { btn.disabled = false; }
+}
+$("btnRefSearch").onclick = async () => {
+  const list = await refFetch("/api/references/search", { query: $("refQuery").value, days: $("refDays").value, minViews: $("refMin").value }, $("btnRefSearch"));
+  if (!list) return;
+  refState.found = list; refState.picked = new Set(list.slice(0, 5).map(v => v.id));
+  renderVids();
+  msg("refMsg", list.length ? `${list.length}개 찾음 (조회수순). 상위 5개를 미리 골라뒀어요. 클릭해서 바꿀 수 있습니다.` : "조건에 맞는 영상이 없습니다. 기간을 늘리거나 최소 조회수를 낮춰보세요.", list.length ? "ok" : "warn");
+};
+$("btnRefLookup").onclick = async () => {
+  const list = await refFetch("/api/references/lookup", { urls: $("refUrls").value }, $("btnRefLookup"));
+  if (!list) return;
+  const known = new Set(refState.found.map(v => v.id));
+  refState.found = [...list.filter(v => !known.has(v.id)), ...refState.found];
+  list.forEach(v => refState.picked.add(v.id));
+  renderVids();
+};
+$("btnAnalyze").onclick = async () => {
+  const videos = refState.found.filter(v => refState.picked.has(v.id));
+  if (!videos.length) return msg("refMsg", "분석할 영상을 골라주세요.");
+  $("btnAnalyze").textContent = "분석 중… (30초~1분)";
+  const p = await refFetch("/api/references/analyze", { videos, notes: $("refNotes").value }, $("btnAnalyze"));
+  $("btnAnalyze").innerHTML = `✨ 선택한 <span id="selCount">${refState.picked.size}</span>개 영상 분석해서 공식 만들기`;
+  if (!p) return;
+  await loadRefs(); selectPattern(p);
+  msg("refMsg", `"${p.name}" 공식을 만들어 적용했습니다.` + (p.source === "heuristic" ? " (AI 키가 없어 제목 기반 간이 분석)" : ""), "ok");
+};
+loadRefs();
 
 // ---- 4. 유튜브 ----
 const ytState = { connected: false };

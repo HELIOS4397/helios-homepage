@@ -53,6 +53,12 @@ async function authedClient() {
   return client;
 }
 
+// 검색 등 읽기 전용 호출용: 연결돼 있으면 OAuth 클라이언트, 아니면 null
+export async function getReadClient() {
+  if (!(await loadClientConfig()) || !existsSync(TOKEN_FILE)) return null;
+  return authedClient();
+}
+
 export async function getAuthUrl() {
   const client = await makeClient();
   return client.generateAuthUrl({ access_type: "offline", prompt: "consent", scope: SCOPES });

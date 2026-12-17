@@ -10,6 +10,7 @@ import { generateScript, hasClaudeCredentials } from "./lib/script.js";
 import { renderShort, FONTS_DIR } from "./lib/render.js";
 import { VOICES } from "./lib/tts.js";
 import * as youtube from "./lib/youtube.js";
+import * as refs from "./lib/references.js";
 
 const ROOT = import.meta.dirname;
 const WORK = resolve(ROOT, "work");
@@ -52,10 +53,44 @@ app.post("/api/scrape", async (req, res) => {
   }
 });
 
-// 2) 대본 생성
+// 1.5) 레퍼런스(잘 된 쇼츠 공식)
+app.get("/api/references", async (_req, res) => res.json(await refs.listPatterns()));
+app.post("/api/references/search", async (req, res) => {
+  try {
+    const { query, days, minViews } = req.body || {};
+    res.json(await refs.findViral({ query: query || "추천템", days: +days || 90, minViews: +minViews || 1_000_000 }));
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+app.post("/api/references/lookup", async (req, res) => {
+  try {
+    res.json(await refs.lookupVideos(req.body?.urls || ""));
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+app.post("/api/references/analyze", async (req, res) => {
+  try {
+    res.json(await refs.analyzeReferences(req.body?.videos, req.body?.notes));
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+app.delete("/api/references/:id", async (req, res) => {
+  try {
+    await refs.deletePattern(req.params.id);
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+// 2) 대본 생성 (referenceId가 있으면 해당 공식 적용)
 app.post("/api/script", async (req, res) => {
   try {
-    res.json(await generateScript(req.body));
+    const body = { ...req.body, reference: await refs.getPattern(req.body?.referenceId) };
+    res.json(await generateScript(body));
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
