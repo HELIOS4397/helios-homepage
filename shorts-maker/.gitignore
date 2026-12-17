@@ -3,3 +3,4 @@ work/
 output/
 fonts/*.ttf
 .env
+credentials/

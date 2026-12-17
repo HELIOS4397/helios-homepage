@@ -9,6 +9,7 @@ import { scrapeProduct, downloadImage } from "./lib/scrape.js";
 import { generateScript, hasClaudeCredentials } from "./lib/script.js";
 import { renderShort, FONTS_DIR } from "./lib/render.js";
 import { VOICES } from "./lib/tts.js";
+import * as youtube from "./lib/youtube.js";
 
 const ROOT = import.meta.dirname;
 const WORK = resolve(ROOT, "work");
@@ -112,19 +113,90 @@ app.post(
       await writeFile(join(OUTPUT, base + ".txt"), uploadText);
       await writeFile(join(OUTPUT, base + ".json"), JSON.stringify({ product: payload.product, script: s }, null, 2));
       Object.assign(job, {
-        status: "done",
-        progress: 100,
-        message: "완료",
+        base,
         video: `/output/${encodeURIComponent(base)}.mp4`,
         duration: result.duration,
         warning: result.warning,
       });
+
+      // 완성 후 자동 업로드
+      if (payload.autoUpload) {
+        try {
+          job.youtube = await uploadToYouTube(base, payload.autoUpload, job);
+        } catch (e) {
+          job.uploadError = e.message;
+        }
+      }
+      Object.assign(job, { status: "done", progress: 100, message: "완료" });
     } catch (e) {
       console.error(e);
       Object.assign(job, { status: "error", message: e.message });
     }
   }
 );
+
+// ---------- 유튜브 ----------
+app.get("/auth/google", async (_req, res) => {
+  try {
+    res.redirect(await youtube.getAuthUrl());
+  } catch (e) {
+    res.status(400).send(e.message);
+  }
+});
+app.get("/auth/google/callback", async (req, res) => {
+  if (req.query.error) return res.redirect("/?yt=denied");
+  try {
+    await youtube.handleCallback(String(req.query.code));
+    res.redirect("/?yt=connected");
+  } catch (e) {
+    res.status(400).send("구글 연결 실패: " + e.message);
+  }
+});
+app.get("/api/youtube/status", async (_req, res) => res.json(await youtube.status()));
+app.post("/api/youtube/disconnect", async (_req, res) => {
+  await youtube.disconnect();
+  res.json({ ok: true });
+});
+
+// 이미 만든 영상 업로드 (name = output 파일 이름, 확장자 제외)
+app.post("/api/youtube/upload", async (req, res) => {
+  const { name, ...opts } = req.body || {};
+  if (!name || /[\\/]/.test(name) || !existsSync(join(OUTPUT, name + ".mp4"))) {
+    return res.status(400).json({ error: "영상 파일을 찾을 수 없습니다" });
+  }
+  const jobId = randomUUID().slice(0, 8);
+  const job = { id: jobId, status: "running", progress: 0, message: "유튜브 업로드 준비 중", createdAt: Date.now() };
+  jobs.set(jobId, job);
+  res.json({ jobId });
+  try {
+    job.youtube = await uploadToYouTube(name, opts, job);
+    Object.assign(job, { status: "done", progress: 100, message: "업로드 완료" });
+  } catch (e) {
+    Object.assign(job, { status: "error", message: e.message });
+  }
+});
+
+async function uploadToYouTube(base, opts, job) {
+  const metaFile = join(OUTPUT, base + ".json");
+  const meta = existsSync(metaFile) ? JSON.parse(await readFile(metaFile, "utf8")) : {};
+  if (meta.youtube?.id && !opts.force) throw new Error(`이미 업로드된 영상입니다: ${meta.youtube.url}`);
+  const s = meta.script || {};
+  job.message = "유튜브 업로드 중 0%";
+  const result = await youtube.uploadVideo({
+    file: join(OUTPUT, base + ".mp4"),
+    title: opts.title ?? s.youtubeTitle,
+    description: opts.description ?? s.description,
+    hashtags: opts.hashtags ?? s.hashtags,
+    privacy: opts.privacy,
+    publishAt: opts.publishAt,
+    synthetic: opts.synthetic,
+    comment: opts.comment,
+    onProgress: (p) => Object.assign(job, { progress: p, message: `유튜브 업로드 중 ${p}%` }),
+  });
+  meta.youtube = result;
+  await writeFile(metaFile, JSON.stringify(meta, null, 2));
+  return result;
+}
 
 app.get("/api/jobs/:id", (req, res) => {
   const job = jobs.get(req.params.id);
@@ -139,7 +211,11 @@ app.get("/api/library", async (_req, res) => {
     files.map(async (f) => {
       const base = f.slice(0, -4);
       const txt = existsSync(join(OUTPUT, base + ".txt")) ? await readFile(join(OUTPUT, base + ".txt"), "utf8") : "";
-      return { name: base, video: `/output/${encodeURIComponent(f)}`, uploadText: txt, mtime: (await stat(join(OUTPUT, f))).mtimeMs };
+      let youtube = null;
+      try {
+        youtube = JSON.parse(await readFile(join(OUTPUT, base + ".json"), "utf8")).youtube || null;
+      } catch {}
+      return { name: base, video: `/output/${encodeURIComponent(f)}`, uploadText: txt, youtube, mtime: (await stat(join(OUTPUT, f))).mtimeMs };
     })
   );
   res.json(items.sort((a, b) => b.mtime - a.mtime));
@@ -154,6 +230,7 @@ function slug(s) {
 }
 
 const PORT = process.env.PORT || 3939;
+youtube.setRedirectUri(`http://localhost:${PORT}/auth/google/callback`);
 app.listen(PORT, () => {
   console.log(`\n🎬 쇼핑 쇼츠 자동 제작기 실행 중 → http://localhost:${PORT}`);
   console.log(`   AI 대본: ${hasClaudeCredentials() ? "Claude 연결됨" : "API 키 없음 → 템플릿 대본 사용"}`);

@@ -18,6 +18,7 @@
   "type": "module",
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
+    "@googleapis/youtube": "^42.0.0",
     "cheerio": "^1.2.0",
     "express": "^5.3.0",
     "msedge-tts": "^2.1.1",

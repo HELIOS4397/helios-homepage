@@ -65,6 +65,16 @@
   .lib { margin-top: 18px; }
   .lib a { display: block; font-size: 13px; color: var(--ink); padding: 6px 0; border-top: 1px solid var(--line); text-decoration: none; }
   .lib a:hover { text-decoration: underline; }
+  .yt-box { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .yt-box .dot { width: 10px; height: 10px; border-radius: 50%; background: #bbb; flex: none; }
+  .yt-box .dot.on { background: var(--ok); }
+  .yt-box .who { flex: 1; font-size: 14px; }
+  .checks label { display: flex; align-items: center; gap: 8px; font-weight: 500; margin: 8px 0; }
+  .checks input { width: 17px; height: 17px; accent-color: var(--accent); }
+  .yt-link { color: var(--accent); font-weight: 700; }
+  .guide { font-size: 13px; color: var(--muted); background: #faf7f0; border: 1px dashed var(--line); border-radius: 10px; padding: 12px 16px; margin-top: 12px; }
+  .guide ol { margin: 6px 0 0; padding-left: 20px; }
+  .guide code { background: #efe9dc; padding: 0 4px; border-radius: 4px; }
   .tag { font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--accent2); font-weight: 700; margin-left: 6px; }
 </style>
 </head>
@@ -154,6 +164,46 @@
     <div class="bar"><i id="bar"></i></div>
     <div class="progress-msg" id="progressMsg"></div>
     <div class="msg" id="renderMsg"></div>
+  </section>
+
+  <!-- STEP 4 -->
+  <section class="step">
+    <h2><span class="n">4</span>유튜브 업로드</h2>
+    <p class="hint">구글 계정을 한 번 연결해 두면, 완성된 쇼츠를 제목·설명·해시태그와 함께 바로 올리거나 예약 공개할 수 있습니다.</p>
+    <div class="yt-box">
+      <span class="dot" id="ytDot"></span>
+      <span class="who" id="ytWho">확인 중…</span>
+      <button class="ghost" id="btnYtConnect" style="display:none">구글 계정 연결</button>
+      <button class="ghost" id="btnYtDisconnect" style="display:none">연결 해제</button>
+    </div>
+    <div class="guide" id="ytGuide" style="display:none">
+      <b>처음 한 번만 설정이 필요합니다</b> (README의 "유튜브 업로드 설정" 참고)
+      <ol>
+        <li>Google Cloud 콘솔에서 프로젝트를 만들고 <b>YouTube Data API v3</b>를 사용 설정</li>
+        <li>OAuth 동의 화면을 만들고 내 구글 계정을 <b>테스트 사용자</b>로 추가</li>
+        <li>사용자 인증 정보 → OAuth 클라이언트 ID → 유형 <b>데스크톱 앱</b> 생성 후 JSON 다운로드</li>
+        <li>파일을 <code>shorts-maker/credentials/client_secret.json</code> 으로 저장하고 서버 재시작</li>
+      </ol>
+    </div>
+
+    <div class="row" style="margin-top:6px">
+      <div><label>공개 범위</label>
+        <select id="ytPrivacy">
+          <option value="private">비공개 (먼저 확인 후 공개)</option>
+          <option value="unlisted">일부 공개 (링크 있는 사람만)</option>
+          <option value="public">공개</option>
+        </select></div>
+      <div><label>예약 공개 (선택)</label><input type="datetime-local" id="ytPublishAt" style="width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:9px;font:inherit" /></div>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="ytSynthetic" checked /> AI 음성 등 "변경되거나 합성된 콘텐츠"로 표시</label>
+      <label><input type="checkbox" id="ytComment" checked /> 업로드 후 구매 링크 댓글 자동 작성 (고정은 스튜디오에서 직접)</label>
+      <label><input type="checkbox" id="ytAuto" /> <span>영상이 완성되면 <b>자동으로 업로드</b></span></label>
+    </div>
+    <div style="margin-top:12px"><button id="btnYtUpload" disabled>⬆ 지금 보고 있는 영상 업로드</button></div>
+    <div class="bar"><i id="ytBar"></i></div>
+    <div class="progress-msg" id="ytProgress"></div>
+    <div class="msg" id="ytMsg"></div>
   </section>
 </div>
 
@@ -304,6 +354,7 @@ $("btnRender").onclick = async () => {
   fd.append("payload", JSON.stringify({
     script, product: { name: $("name").value, price: $("price").value },
     imageUrls: state.remoteImages, voice: $("voice").value, rate: $("rate").value,
+    autoUpload: $("ytAuto").checked && ytState.connected ? ytOptions() : null,
   }));
   $("btnRender").disabled = true;
   try {
@@ -320,27 +371,106 @@ async function poll(id) {
   if (j.status === "running") return setTimeout(() => poll(id), 1000);
   $("btnRender").disabled = false;
   if (j.status === "error") return msg("renderMsg", "렌더링 실패: " + j.message);
+  state.lastRendered = j.base;
   msg("renderMsg", `완성! 길이 ${j.duration.toFixed(1)}초` + (j.warning ? " · " + j.warning : ""), j.warning ? "warn" : "ok");
-  showVideo(j.video, uploadTextNow());
+  showVideo(j.video, uploadTextNow(), j.base, j.youtube);
+  if (j.youtube) ytDone(j.youtube);
+  if (j.uploadError) msg("ytMsg", "자동 업로드 실패: " + j.uploadError);
   loadLib();
 }
 function uploadTextNow() {
   const s = readScript();
   return `${s.youtubeTitle}\n\n${s.description}\n\n${s.hashtags.join(" ")}`;
 }
-function showVideo(src, text) {
+function showVideo(src, text, base, yt) {
   $("phone").innerHTML = `<video src="${src}" controls autoplay playsinline></video>`;
   $("meta").style.display = ""; $("uploadText").textContent = text; $("dl").href = src;
+  state.current = { base, fromEditor: base === state.lastRendered, yt };
+  updateUploadButton();
 }
 $("btnCopy").onclick = () => navigator.clipboard.writeText($("uploadText").textContent).then(() => $("btnCopy").textContent = "복사됨 ✓");
 
 async function loadLib() {
   const items = await (await fetch("/api/library")).json();
-  $("lib").innerHTML = items.slice(0, 15).map((it, i) => `<a href="#" data-i="${i}">▶ ${it.name}</a>`).join("") ||
+  $("lib").innerHTML = items.slice(0, 15).map((it, i) => `<a href="#" data-i="${i}">▶ ${it.name}${it.youtube ? ' <span class="tag">업로드됨</span>' : ""}</a>`).join("") ||
     `<div style="font-size:13px;color:var(--muted);padding-top:6px">아직 없음</div>`;
-  $("lib").querySelectorAll("a").forEach(a => a.onclick = (e) => { e.preventDefault(); const it = items[+a.dataset.i]; showVideo(it.video, it.uploadText); });
+  $("lib").querySelectorAll("a").forEach(a => a.onclick = (e) => { e.preventDefault(); const it = items[+a.dataset.i]; showVideo(it.video, it.uploadText, it.name, it.youtube); });
 }
 loadLib();
+
+// ---- 4. 유튜브 ----
+const ytState = { connected: false };
+async function loadYt() {
+  const s = await (await fetch("/api/youtube/status")).json();
+  ytState.connected = s.connected && !s.error;
+  $("ytDot").className = "dot" + (ytState.connected ? " on" : "");
+  $("ytGuide").style.display = s.configured ? "none" : "";
+  $("btnYtConnect").style.display = s.configured && !ytState.connected ? "" : "none";
+  $("btnYtDisconnect").style.display = s.connected ? "" : "none";
+  $("ytWho").innerHTML = !s.configured ? "OAuth 클라이언트 미설정"
+    : s.error ? `<span style="color:#8f1d1b">${s.error}</span>`
+    : s.connected ? `연결됨 · <b>${s.channel?.title || "내 채널"}</b>` : "구글 계정이 연결되지 않았습니다";
+  updateUploadButton();
+}
+function updateUploadButton() {
+  const c = state.current;
+  $("btnYtUpload").disabled = !(ytState.connected && c?.base && !c.yt);
+  $("btnYtUpload").textContent = c?.yt ? "✓ 이미 업로드된 영상" : "⬆ 지금 보고 있는 영상 업로드";
+}
+function affiliateLink() {
+  const m = $("ytDesc").value.match(/https?:\/\/\S+/);
+  return $("aff").value.trim() || (m ? m[0] : "");
+}
+function ytOptions() {
+  const o = {
+    privacy: $("ytPrivacy").value,
+    publishAt: $("ytPublishAt").value ? new Date($("ytPublishAt").value).toISOString() : undefined,
+    synthetic: $("ytSynthetic").checked,
+  };
+  const link = affiliateLink();
+  if ($("ytComment").checked && link) {
+    o.comment = `👉 구매 링크: ${link}` + ($("aff").value.trim()
+      ? "\n이 포스팅은 제휴 마케팅 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다." : "");
+  }
+  return o;
+}
+function ytDone(yt) {
+  const when = yt.publishAt ? ` · ${new Date(yt.publishAt).toLocaleString("ko-KR")} 공개 예약` : "";
+  $("ytMsg").className = "msg show ok";
+  $("ytMsg").innerHTML = `업로드 완료! <a class="yt-link" href="${yt.url}" target="_blank">${yt.url}</a> (${yt.privacy}${when})` +
+    (yt.comment ? `<br/>댓글: ${yt.comment}` : "");
+  if (state.current) state.current.yt = yt;
+  updateUploadButton(); loadLib();
+}
+$("btnYtConnect").onclick = () => location.href = "/auth/google";
+$("btnYtDisconnect").onclick = async () => {
+  if (!confirm("유튜브 계정 연결을 해제할까요?")) return;
+  await fetch("/api/youtube/disconnect", { method: "POST" }); loadYt();
+};
+$("btnYtUpload").onclick = async () => {
+  const c = state.current; if (!c?.base) return;
+  const body = { name: c.base, ...ytOptions() };
+  if (c.fromEditor) { const s = readScript(); Object.assign(body, { title: s.youtubeTitle, description: s.description, hashtags: s.hashtags }); }
+  if (body.privacy === "public" && !body.publishAt && !confirm("바로 '공개'로 업로드합니다. 계속할까요?")) return;
+  $("btnYtUpload").disabled = true; msg("ytMsg", "");
+  const r = await fetch("/api/youtube/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const { jobId, error } = await r.json();
+  if (error) { msg("ytMsg", error); return updateUploadButton(); }
+  pollYt(jobId);
+};
+async function pollYt(id) {
+  const j = await (await fetch("/api/jobs/" + id)).json();
+  $("ytBar").style.width = (j.progress || 0) + "%"; $("ytProgress").textContent = j.message || "";
+  if (j.status === "running") return setTimeout(() => pollYt(id), 1000);
+  if (j.status === "error") { msg("ytMsg", "업로드 실패: " + j.message); return updateUploadButton(); }
+  ytDone(j.youtube);
+}
+const qs = new URLSearchParams(location.search);
+if (qs.get("yt")) {
+  msg("ytMsg", qs.get("yt") === "connected" ? "유튜브 계정이 연결되었습니다." : "구글 계정 연결이 취소되었습니다.", qs.get("yt") === "connected" ? "ok" : "warn");
+  history.replaceState(null, "", "/");
+}
+loadYt();
 </script>
 </body>
 </html>
