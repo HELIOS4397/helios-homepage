@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>쇼핑 쇼츠 자동 제작기</title>
+<style>
+  :root {
+    --bg: #f4f1ea; --ink: #16140f; --muted: #6d675c; --line: #d9d3c6;
+    --card: #fffdf8; --accent: #e8312e; --accent2: #ffe500; --ok: #1d7a4a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.55 "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; }
+  header { display: flex; align-items: baseline; gap: 16px; padding: 22px 32px 14px;
+    border-bottom: 2px solid var(--ink); }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+  header h1 b { background: var(--accent2); padding: 0 6px; }
+  header .st { margin-left: auto; font-size: 13px; color: var(--muted); }
+  .pill { display: inline-block; padding: 2px 9px; border: 1px solid var(--line); border-radius: 99px; margin-left: 6px; background: var(--card); }
+  .pill.on { border-color: var(--ok); color: var(--ok); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; padding: 26px 32px 60px; max-width: 1320px; margin: 0 auto; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  section.step { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; margin-bottom: 22px; }
+  .step h2 { margin: 0 0 4px; font-size: 17px; display: flex; align-items: center; gap: 10px; }
+  .step h2 .n { width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 13px; }
+  .step p.hint { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 5px; }
+  input[type=text], input[type=url], textarea, select {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: #fff; font: inherit; color: inherit; }
+  textarea { resize: vertical; min-height: 70px; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--ink); outline-offset: -1px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .inline { display: flex; gap: 8px; }
+  .inline input { flex: 1; }
+  button { font: inherit; font-weight: 700; border: 2px solid var(--ink); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
+  button.ghost { background: transparent; color: var(--ink); }
+  button.big { width: 100%; padding: 15px; font-size: 16px; background: var(--accent); border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: progress; }
+  .imgs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .imgs figure { margin: 0; position: relative; width: 88px; height: 88px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: #eee; }
+  .imgs img { width: 100%; height: 100%; object-fit: cover; }
+  .imgs figure span { position: absolute; left: 4px; top: 4px; background: var(--ink); color: #fff; font-size: 11px; padding: 0 5px; border-radius: 4px; }
+  .imgs figure button { position: absolute; right: 3px; top: 3px; padding: 0 6px; font-size: 12px; border-radius: 5px; border: 0; background: rgba(0,0,0,.6); }
+  .scene { display: grid; grid-template-columns: 34px 1fr 1fr 70px 30px; gap: 8px; align-items: start; padding: 10px 0; border-top: 1px dashed var(--line); }
+  .scene .idx { font-weight: 800; padding-top: 9px; }
+  .scene textarea { min-height: 62px; font-size: 14px; }
+  .scene input { font-size: 14px; }
+  .scene .x { padding: 6px; background: transparent; border: 0; color: var(--muted); font-size: 18px; }
+  .scene-head { display: grid; grid-template-columns: 34px 1fr 1fr 70px 30px; gap: 8px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .msg { font-size: 13px; margin-top: 10px; padding: 9px 12px; border-radius: 8px; display: none; }
+  .msg.show { display: block; }
+  .msg.err { background: #fde8e7; color: #8f1d1b; }
+  .msg.warn { background: #fff6cc; color: #6b5800; }
+  .msg.ok { background: #e2f3e9; color: #155c37; }
+  aside .sticky { position: sticky; top: 20px; }
+  .phone { width: 100%; aspect-ratio: 9/16; background: #111; border-radius: 26px; border: 8px solid var(--ink); overflow: hidden; position: relative; display: grid; place-items: center; color: #888; font-size: 13px; text-align: center; }
+  .phone video { width: 100%; height: 100%; object-fit: cover; }
+  .bar { height: 10px; background: #e6e1d6; border-radius: 99px; overflow: hidden; margin-top: 14px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+  .progress-msg { font-size: 13px; color: var(--muted); margin-top: 6px; min-height: 20px; }
+  .meta { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 14px; }
+  .meta pre { white-space: pre-wrap; font-family: inherit; font-size: 13px; margin: 6px 0 10px; max-height: 220px; overflow: auto; }
+  .lib { margin-top: 18px; }
+  .lib a { display: block; font-size: 13px; color: var(--ink); padding: 6px 0; border-top: 1px solid var(--line); text-decoration: none; }
+  .lib a:hover { text-decoration: underline; }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--accent2); font-weight: 700; margin-left: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎬 쇼핑 쇼츠 <b>자동 제작기</b></h1>
+  <span style="color:var(--muted);font-size:13px">상품 정보 → AI 대본 → AI 음성·자막 → 9:16 쇼츠 영상</span>
+  <div class="st" id="sysStatus">상태 확인 중…</div>
+</header>
+
+<main>
+<div>
+  <!-- STEP 1 -->
+  <section class="step">
+    <h2><span class="n">1</span>상품 정보</h2>
+    <p class="hint">상품 페이지 URL을 넣고 [분석]을 누르면 상품명·가격·이미지를 자동으로 가져옵니다. 쇼핑몰이 막으면 직접 입력하세요.</p>
+    <label>상품 페이지 URL</label>
+    <div class="inline">
+      <input type="url" id="url" placeholder="https://..." />
+      <button class="ghost" id="btnScrape">분석</button>
+    </div>
+    <div class="row">
+      <div><label>상품명 *</label><input type="text" id="name" placeholder="예) 무선 진공 텀블러 블렌더" /></div>
+      <div><label>가격</label><input type="text" id="price" placeholder="예) 29,900원" /></div>
+    </div>
+    <label>핵심 특징 / 셀링포인트 (줄바꿈으로 구분)</label>
+    <textarea id="features" placeholder="USB-C 충전으로 어디서나&#10;30초면 스무디 완성&#10;세척은 물만 넣고 10초"></textarea>
+    <div class="row">
+      <div><label>타깃 고객</label><input type="text" id="target" placeholder="예) 바쁜 직장인, 다이어터" /></div>
+      <div><label>제휴/구매 링크 (쿠팡 파트너스 등)</label><input type="url" id="aff" placeholder="https://link.coupang.com/..." /></div>
+    </div>
+    <label>상세 설명 (선택)</label>
+    <textarea id="desc" placeholder="상세페이지 문구를 붙여넣으면 대본 품질이 좋아집니다"></textarea>
+
+    <label>상품 이미지 (최소 1장, 3~6장 권장)</label>
+    <input type="file" id="files" accept="image/*" multiple />
+    <div class="imgs" id="imgs"></div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="step">
+    <h2><span class="n">2</span>AI 대본</h2>
+    <p class="hint">훅 → 문제 → 해결 → 장점 → 가격 → 구매 유도 흐름으로 대본을 만듭니다. 생성 후 자유롭게 수정하세요.</p>
+    <div class="row3">
+      <div><label>말투</label>
+        <select id="tone">
+          <option value="friendly">친근한 추천</option>
+          <option value="review">솔직 후기</option>
+          <option value="urgent">홈쇼핑 긴박감</option>
+          <option value="info">차분한 정보형</option>
+        </select></div>
+      <div><label>장면 수</label>
+        <select id="sceneCount"><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option></select></div>
+      <div><label>목표 길이</label>
+        <select id="duration"><option value="20">약 20초</option><option value="30" selected>약 30초</option><option value="45">약 45초</option><option value="58">약 58초</option></select></div>
+    </div>
+    <div style="margin-top:14px"><button id="btnScript">✨ AI 대본 생성</button></div>
+    <div class="msg" id="scriptMsg"></div>
+
+    <div id="scriptBox" style="display:none;margin-top:16px">
+      <label>상단 훅 문구 (영상 내내 표시)</label>
+      <input type="text" id="hook" />
+      <div class="scene-head" style="margin-top:14px"><span>#</span><span>나레이션 (음성)</span><span>화면 큰 자막</span><span>이미지</span><span></span></div>
+      <div id="scenes"></div>
+      <button class="ghost" id="btnAddScene" style="margin-top:8px">+ 장면 추가</button>
+
+      <label style="margin-top:18px">유튜브 제목</label>
+      <input type="text" id="ytTitle" />
+      <label>설명란</label>
+      <textarea id="ytDesc" style="min-height:110px"></textarea>
+      <label>해시태그</label>
+      <input type="text" id="ytTags" />
+    </div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="step">
+    <h2><span class="n">3</span>음성 · 영상 만들기</h2>
+    <p class="hint">무료 Edge AI 음성(한국어)으로 나레이션을 만들고, 이미지에 줌 효과·자막을 입혀 1080×1920 MP4로 렌더링합니다.</p>
+    <div class="row3">
+      <div><label>AI 목소리</label><select id="voice"></select></div>
+      <div><label>말하기 속도</label>
+        <select id="rate"><option value="+0%">보통</option><option value="+15%" selected>조금 빠르게</option><option value="+30%">빠르게</option></select></div>
+      <div><label>배경음악 (선택, mp3)</label><input type="file" id="bgm" accept="audio/*" /></div>
+    </div>
+    <div style="margin-top:18px"><button class="big" id="btnRender">🎬 쇼츠 영상 만들기</button></div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="progress-msg" id="progressMsg"></div>
+    <div class="msg" id="renderMsg"></div>
+  </section>
+</div>
+
+<aside>
+  <div class="sticky">
+    <div class="phone" id="phone">완성된 쇼츠가<br/>여기에 표시됩니다</div>
+    <div class="meta" id="meta" style="display:none">
+      <b>업로드용 문구</b>
+      <pre id="uploadText"></pre>
+      <div class="inline">
+        <button class="ghost" id="btnCopy">문구 복사</button>
+        <a id="dl" download><button>MP4 다운로드</button></a>
+      </div>
+    </div>
+    <div class="lib">
+      <b>만든 영상</b>
+      <div id="lib"></div>
+    </div>
+  </div>
+</aside>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { remoteImages: [], localFiles: [] };
+
+function msg(id, text, kind = "err") {
+  const el = $(id);
+  el.className = "msg " + (text ? "show " + kind : "");
+  el.textContent = text || "";
+}
+async function api(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+// ---- 상태 ----
+fetch("/api/status").then(r => r.json()).then(s => {
+  $("sysStatus").innerHTML =
+    `AI 대본 <span class="pill ${s.ai ? "on" : ""}">${s.ai ? "Claude 연결" : "템플릿 모드"}</span>` +
+    `한글 폰트 <span class="pill ${s.fonts ? "on" : ""}">${s.fonts ? "OK" : "없음"}</span>`;
+  $("voice").innerHTML = Object.entries(s.voices).map(([k, v]) => `<option value="${k}">${v}</option>`).join("") +
+    `<option value="none">음성 없음 (자막만)</option>`;
+});
+
+// ---- 이미지 ----
+function allImages() {
+  return [
+    ...state.localFiles.map(f => ({ kind: "local", src: URL.createObjectURL(f), ref: f })),
+    ...state.remoteImages.map(u => ({ kind: "remote", src: u, ref: u })),
+  ];
+}
+function renderImgs() {
+  const list = allImages();
+  $("imgs").innerHTML = list.map((im, i) =>
+    `<figure><img src="${im.src}" referrerpolicy="no-referrer"/><span>${i}</span><button data-i="${i}">✕</button></figure>`).join("");
+  $("imgs").querySelectorAll("button").forEach(b => b.onclick = () => {
+    const im = list[+b.dataset.i];
+    if (im.kind === "local") state.localFiles = state.localFiles.filter(f => f !== im.ref);
+    else state.remoteImages = state.remoteImages.filter(u => u !== im.ref);
+    renderImgs(); refreshImageSelects();
+  });
+}
+$("files").onchange = (e) => { state.localFiles.push(...e.target.files); e.target.value = ""; renderImgs(); refreshImageSelects(); };
+
+// ---- 1. 분석 ----
+$("btnScrape").onclick = async () => {
+  const url = $("url").value.trim();
+  if (!url) return;
+  $("btnScrape").disabled = true;
+  try {
+    const p = await api("/api/scrape", { url });
+    if (p.name) $("name").value = p.name;
+    if (p.price) $("price").value = p.price;
+    if (p.description) $("desc").value = p.description;
+    state.remoteImages = [...new Set([...state.remoteImages, ...p.images])];
+    renderImgs(); refreshImageSelects();
+  } catch (e) { alert("분석 실패: " + e.message + "\n직접 입력해 주세요."); }
+  $("btnScrape").disabled = false;
+};
+
+// ---- 2. 대본 ----
+function product() {
+  return {
+    name: $("name").value.trim(), price: $("price").value.trim(), features: $("features").value,
+    target: $("target").value.trim(), affiliateLink: $("aff").value.trim(), description: $("desc").value,
+    tone: $("tone").value, sceneCount: +$("sceneCount").value, duration: +$("duration").value,
+    imageCount: allImages().length,
+  };
+}
+function imageOptions(sel) {
+  const n = Math.max(1, allImages().length);
+  return Array.from({ length: n }, (_, i) => `<option ${i === sel ? "selected" : ""}>${i}</option>`).join("");
+}
+function sceneRow(s = { narration: "", caption: "", imageIndex: 0 }) {
+  const d = document.createElement("div");
+  d.className = "scene";
+  d.innerHTML = `<div class="idx"></div><textarea class="nar"></textarea><input type="text" class="cap"/>
+    <select class="img">${imageOptions(s.imageIndex)}</select><button class="x" title="삭제">✕</button>`;
+  d.querySelector(".nar").value = s.narration; d.querySelector(".cap").value = s.caption;
+  d.querySelector(".x").onclick = () => { d.remove(); renumber(); };
+  return d;
+}
+function renumber() { [...$("scenes").children].forEach((d, i) => d.querySelector(".idx").textContent = i + 1); }
+function refreshImageSelects() {
+  document.querySelectorAll(".scene .img").forEach(s => { const v = +s.value || 0; s.innerHTML = imageOptions(Math.min(v, allImages().length - 1)); });
+}
+function readScript() {
+  return {
+    hook: $("hook").value.trim(),
+    scenes: [...$("scenes").children].map(d => ({
+      narration: d.querySelector(".nar").value.trim(), caption: d.querySelector(".cap").value.trim(),
+      imageIndex: +d.querySelector(".img").value || 0,
+    })).filter(s => s.narration),
+    youtubeTitle: $("ytTitle").value, description: $("ytDesc").value,
+    hashtags: $("ytTags").value.split(/\s+/).filter(Boolean),
+  };
+}
+$("btnScript").onclick = async () => {
+  const p = product();
+  if (!p.name) return msg("scriptMsg", "상품명을 입력해 주세요.");
+  $("btnScript").disabled = true; $("btnScript").textContent = "대본 작성 중…"; msg("scriptMsg", "");
+  try {
+    const s = await api("/api/script", p);
+    $("scriptBox").style.display = "";
+    $("hook").value = s.hook || "";
+    $("scenes").innerHTML = ""; s.scenes.forEach(sc => $("scenes").appendChild(sceneRow(sc))); renumber();
+    $("ytTitle").value = s.youtubeTitle || ""; $("ytDesc").value = s.description || ""; $("ytTags").value = (s.hashtags || []).join(" ");
+    if (s.warning) msg("scriptMsg", s.warning, "warn");
+    else msg("scriptMsg", s.source === "claude" ? "Claude가 대본을 작성했습니다. 수정 후 영상을 만들어 보세요." :
+      "템플릿 대본입니다. ANTHROPIC_API_KEY를 설정하면 AI가 상품 맞춤 대본을 씁니다.", s.source === "claude" ? "ok" : "warn");
+  } catch (e) { msg("scriptMsg", e.message); }
+  $("btnScript").disabled = false; $("btnScript").textContent = "✨ AI 대본 다시 생성";
+};
+$("btnAddScene").onclick = () => { $("scenes").appendChild(sceneRow()); renumber(); };
+
+// ---- 3. 렌더 ----
+$("btnRender").onclick = async () => {
+  const script = readScript();
+  msg("renderMsg", "");
+  if (!allImages().length) return msg("renderMsg", "상품 이미지를 1장 이상 추가해 주세요.");
+  if (!script.scenes.length) return msg("renderMsg", "먼저 대본을 생성하거나 장면을 추가해 주세요.");
+  const fd = new FormData();
+  state.localFiles.forEach(f => fd.append("images", f));
+  if ($("bgm").files[0]) fd.append("bgm", $("bgm").files[0]);
+  fd.append("payload", JSON.stringify({
+    script, product: { name: $("name").value, price: $("price").value },
+    imageUrls: state.remoteImages, voice: $("voice").value, rate: $("rate").value,
+  }));
+  $("btnRender").disabled = true;
+  try {
+    const r = await fetch("/api/render", { method: "POST", body: fd });
+    const { jobId, error } = await r.json();
+    if (error) throw new Error(error);
+    poll(jobId);
+  } catch (e) { msg("renderMsg", e.message); $("btnRender").disabled = false; }
+};
+async function poll(id) {
+  const j = await (await fetch("/api/jobs/" + id)).json();
+  $("bar").style.width = (j.progress || 0) + "%";
+  $("progressMsg").textContent = `${j.progress || 0}% · ${j.message || ""}`;
+  if (j.status === "running") return setTimeout(() => poll(id), 1000);
+  $("btnRender").disabled = false;
+  if (j.status === "error") return msg("renderMsg", "렌더링 실패: " + j.message);
+  msg("renderMsg", `완성! 길이 ${j.duration.toFixed(1)}초` + (j.warning ? " · " + j.warning : ""), j.warning ? "warn" : "ok");
+  showVideo(j.video, uploadTextNow());
+  loadLib();
+}
+function uploadTextNow() {
+  const s = readScript();
+  return `${s.youtubeTitle}\n\n${s.description}\n\n${s.hashtags.join(" ")}`;
+}
+function showVideo(src, text) {
+  $("phone").innerHTML = `<video src="${src}" controls autoplay playsinline></video>`;
+  $("meta").style.display = ""; $("uploadText").textContent = text; $("dl").href = src;
+}
+$("btnCopy").onclick = () => navigator.clipboard.writeText($("uploadText").textContent).then(() => $("btnCopy").textContent = "복사됨 ✓");
+
+async function loadLib() {
+  const items = await (await fetch("/api/library")).json();
+  $("lib").innerHTML = items.slice(0, 15).map((it, i) => `<a href="#" data-i="${i}">▶ ${it.name}</a>`).join("") ||
+    `<div style="font-size:13px;color:var(--muted);padding-top:6px">아직 없음</div>`;
+  $("lib").querySelectorAll("a").forEach(a => a.onclick = (e) => { e.preventDefault(); const it = items[+a.dataset.i]; showVideo(it.video, it.uploadText); });
+}
+loadLib();
+</script>
+</body>
+</html>
