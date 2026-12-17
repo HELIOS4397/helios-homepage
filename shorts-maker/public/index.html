@@ -144,6 +144,20 @@
   .plat details { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
   .plat details ol { padding-left: 18px; margin: 6px 0; }
   .plat details code { background: #efe9dc; padding: 0 4px; border-radius: 4px; word-break: break-all; }
+  .cp-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cp-cats label { margin: 0; font-weight: 500; font-size: 13px; border: 1px solid var(--line); border-radius: 99px; padding: 3px 10px; background: #fff; cursor: pointer; }
+  .cp-cats label:has(input:checked) { border-color: var(--ink); background: var(--accent2); }
+  .cp-cats input { display: none; }
+  #cpDot { width: 10px; height: 10px; border-radius: 50%; background: #bbb; flex: none; display: inline-block; }
+  #cpDot.on { background: var(--ok); }
+  .cp-meter { display: flex; align-items: center; gap: 10px; font-size: 13px; margin: 14px 0 4px; }
+  .cp-meter .bar { flex: 1; margin: 0; }
+  table.cp td img { width: 46px; height: 46px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+  table.cp tr.on td { background: #fff9d6; }
+  table.cp .up { color: var(--accent); font-weight: 700; }
+  table.cp .score { font-weight: 800; font-size: 15px; }
+  .plan { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 13px; background: #fff; }
+  .plan b.h { background: var(--accent2); padding: 0 4px; }
   .tag { font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--accent2); font-weight: 700; margin-left: 6px; }
 </style>
 </head>
@@ -151,7 +165,7 @@
 <header>
   <h1>🎬 쇼핑 쇼츠 <b>자동 제작기</b></h1>
   <span style="color:var(--muted);font-size:13px">상품 정보 → AI 대본 → AI 음성·자막 → 9:16 쇼츠 영상</span>
-  <div class="modes"><button class="on" data-mode="singleMode">한 개 만들기</button><button data-mode="batchMode">CSV 일괄 제작</button><button data-mode="officeMode">🏢 AI 오피스</button></div>
+  <div class="modes"><button class="on" data-mode="singleMode">한 개 만들기</button><button data-mode="batchMode">CSV 일괄 제작</button><button data-mode="coupangMode">🛒 쿠팡 자동화</button><button data-mode="officeMode">🏢 AI 오피스</button></div>
   <div class="st" id="sysStatus">상태 확인 중…</div>
 </header>
 
@@ -544,6 +558,100 @@
   <div class="sticky">
     <div class="phone" id="bPhone">완성된 영상을 누르면<br/>여기서 재생됩니다</div>
     <div class="lib"><b>최근 일괄 작업</b><div id="bHistory"></div></div>
+  </div>
+</aside>
+</main>
+<main id="coupangMode" style="display:none">
+<div>
+  <section class="step">
+    <h2><span class="n">1</span>쿠팡 파트너스 연결</h2>
+    <p class="hint">쿠팡 파트너스 사이트에서 발급받은 Open API 키를 넣으면 연결됩니다. 비밀번호는 필요 없고, 키는 이 컴퓨터에만 저장됩니다.</p>
+    <div class="stat" style="display:flex;align-items:center;gap:8px"><span class="dot" id="cpDot"></span><span id="cpWho">확인 중…</span>
+      <button class="ghost" id="cpDisconnect" style="display:none;margin-left:auto">연결 해제</button></div>
+    <div id="cpSetup" style="display:none">
+      <div class="row3">
+        <div><label>Access Key *</label><input type="text" id="cpAk" autocomplete="off" /></div>
+        <div><label>Secret Key *</label><input type="password" id="cpSk" autocomplete="off" /></div>
+        <div><label>채널 ID (선택)</label><input type="text" id="cpSub" placeholder="예) shorts01" autocomplete="off" /></div>
+      </div>
+      <div style="margin-top:8px"><button id="cpConnect">연결하기</button></div>
+      <details><summary>키 받는 법</summary><ol>
+        <li><a href="https://partners.coupang.com" target="_blank">쿠팡 파트너스</a>에 로그인 → 추가기능 → <b>Open API</b>에서 키 발급 (최종 승인된 파트너만 가능)</li>
+        <li>채널 ID는 파트너스 '채널 관리'에 등록한 이름을 쓰세요. 등록 안 된 채널 ID로 생긴 클릭은 수익에서 빠질 수 있습니다</li>
+        <li>연결 확인에 쿠팡 호출 1회를 씁니다</li>
+      </ol></details>
+    </div>
+    <div class="cp-meter"><span>최근 1시간 쿠팡 호출</span><div class="bar"><i id="cpMeter"></i></div><b id="cpMeterTxt">0/20</b></div>
+    <div style="font-size:12px;color:var(--muted)">쿠팡은 1시간에 약 30회를 넘게 부르면 계정을 하루 정지합니다(세 번이면 영구 정지). 이 앱은 <b>1시간 20회</b>에서 스스로 멈춥니다.</div>
+    <div class="msg" id="cpMsg"></div>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">2</span>급상승 상품 리서치</h2>
+    <p class="hint">고른 카테고리의 베스트 100위 순위를 기록해 두고, 지난 기록과 비교해 <b>순위가 빠르게 오른 상품 · 새로 베스트에 들어온 상품 · 골드박스 특가 · 내 링크로 주문이 는 상품</b>을 위로 올립니다. 쿠팡은 판매량을 공개하지 않아 순위 변화로 판매 증가를 추정합니다.</p>
+    <label>카테고리 (리서치 1번에 카테고리 수 + 2회 호출)</label>
+    <div class="cp-cats" id="cpCats"></div>
+    <div class="checks"><label><input type="checkbox" id="cpOrders" checked /> 내 파트너스 주문 실적도 참고 (최근 2주)</label></div>
+    <div class="inline" style="margin-top:10px">
+      <button id="cpResearch">🔎 지금 리서치</button>
+      <span id="cpResInfo" style="font-size:13px;color:var(--muted)"></span>
+    </div>
+    <div class="msg" id="cpResMsg"></div>
+    <div class="inline" style="margin-top:10px;gap:10px">
+      <label style="margin:0;font-weight:500"><input type="checkbox" id="cpHideDone" checked /> 이미 만든 상품 숨기기</label>
+      <label style="margin:0;font-weight:500"><input type="checkbox" id="cpOnlyUp" /> 오른 상품만</label>
+    </div>
+    <div id="cpList"></div>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">3</span>기획 · 제작</h2>
+    <p class="hint">고른 상품을 Claude가 기획(짧은 상품명·타깃·첫 훅·장점)하고 바로 영상으로 만듭니다. 쿠팡이 주는 상품 사진은 1장이라 ChatGPT 연출 컷 추가를 권장합니다. 설명란·댓글에는 쿠팡 파트너스 고지 문구가 자동으로 들어갑니다.</p>
+    <div id="cpPicked" style="font-size:13px;margin-bottom:8px">고른 상품 없음</div>
+    <div class="row3">
+      <div><label>목표 길이</label><select id="cpDuration"><option value="20">약 20초</option><option value="30" selected>약 30초</option><option value="45">약 45초</option></select></div>
+      <div><label>AI 목소리</label><select id="cpVoice"></select></div>
+      <div><label>ChatGPT 연출 컷</label><select id="cpAi"><option value="add">상품마다 2장 추가 (권장)</option><option value="none">사용 안 함</option></select></div>
+    </div>
+    <div class="row">
+      <div><label>유튜브 업로드</label><select id="cpUpload"><option value="none">업로드 안 함 (영상만)</option><option value="private">비공개로 업로드</option><option value="unlisted">일부 공개로 업로드</option></select></div>
+      <div class="checks" style="padding-top:22px">
+        <label><input type="checkbox" id="cpIg" /> 인스타 릴스</label>
+        <label><input type="checkbox" id="cpTt" /> 틱톡 초안</label>
+      </div>
+    </div>
+    <div class="inline" style="margin-top:12px">
+      <button class="ghost" id="cpPlanBtn" disabled>📝 기획만 먼저 보기</button>
+      <button class="big" id="cpProduce" disabled>🚀 기획하고 영상 만들기</button>
+    </div>
+    <div class="msg" id="cpPlanMsg"></div>
+    <div id="cpPlans"></div>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">4</span>완전 자동</h2>
+    <p class="hint">앱이 켜져 있는 동안 정해진 간격으로 순위를 기록하고, 매일 정한 시간에 급상승 상품을 골라 영상까지 만듭니다. 위 3단계의 설정(길이·목소리·이미지·업로드)을 그대로 씁니다.</p>
+    <div class="row3">
+      <div><label>순위 기록 간격</label><select id="cpEvery"><option value="3">3시간마다</option><option value="6" selected>6시간마다</option><option value="12">12시간마다</option><option value="24">하루 1번</option></select></div>
+      <div><label>매일 자동 제작 시각</label><input type="text" id="cpTime" value="10:00" placeholder="10:00" /></div>
+      <div><label>하루 제작 개수</label><select id="cpCount"><option>1</option><option>2</option><option selected>3</option><option>5</option><option>10</option></select></div>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="cpTrack" checked /> 순위 자동 기록 (추세 계산용, 켜 두는 것을 권장)</label>
+      <label><input type="checkbox" id="cpAuto" /> <span><b>매일 급상승 상품 자동 제작</b></span></label>
+    </div>
+    <div style="margin-top:8px"><button id="cpSaveAuto">저장</button> <span id="cpAutoInfo" style="font-size:13px;color:var(--muted);margin-left:8px"></span></div>
+    <div class="msg" id="cpAutoMsg"></div>
+  </section>
+</div>
+<aside>
+  <div class="sticky">
+    <div class="phone" id="cpPhone">상품을 누르면<br/>사진이 여기 보입니다</div>
+    <div class="lib"><b>이렇게 고릅니다</b>
+      <div style="font-size:13px;color:var(--muted);line-height:1.7;padding-top:6px">
+        · 하루(또는 몇 시간) 사이 오른 계단 수<br/>· 새로 베스트 진입 (30위 안이면 가산점 큼)<br/>· 일주일 전보다 꾸준히 상승<br/>· 골드박스 특가<br/>· 내 링크 최근 7일 주문 증가<br/>
+        처음엔 비교할 기록이 없어 현재 순위로만 보여 줍니다. 몇 시간 뒤부터 추세가 잡혀요.
+      </div></div>
   </div>
 </aside>
 </main>
@@ -1141,8 +1249,9 @@ loadIg(); loadTt();
 // ================= CSV 일괄 제작 =================
 document.querySelectorAll(".modes button").forEach(b => b.onclick = () => {
   document.querySelectorAll(".modes button").forEach(x => x.classList.toggle("on", x === b));
-  for (const id of ["singleMode", "batchMode", "officeMode"]) $(id).style.display = id === b.dataset.mode ? "" : "none";
+  for (const id of ["singleMode", "batchMode", "coupangMode", "officeMode"]) $(id).style.display = id === b.dataset.mode ? "" : "none";
   if (b.dataset.mode === "batchMode") { fillBatchSelects(); loadBatchHistory(); }
+  if (b.dataset.mode === "coupangMode") cpLoad();
   const office = b.dataset.mode === "officeMode";
   if (office && !$("officeFrame").src) $("officeFrame").src = "/office.html";
   $("miniOffice").style.display = office ? "none" : "";
@@ -1301,6 +1410,169 @@ async function loadBatchHistory() {
   const running = list.find(b => b.status === "running");
   if (running && $("bRunSec").style.display === "none") watchBatch(running.id);
 }
+
+// ================= 쿠팡 자동화 =================
+const cpState = { status: null, items: [], picked: new Set(), plans: null };
+const cpJson = async (url, body) => {
+  const r = await fetch(url, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || "실패");
+  return j;
+};
+const won = (n) => n == null ? "" : Number(n).toLocaleString("ko-KR") + "원";
+const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`; };
+
+async function cpLoad() {
+  if (!$("cpVoice").options.length) $("cpVoice").innerHTML = $("voice").innerHTML;
+  try { cpRender(await cpJson("/api/coupang/status")); } catch (e) { msg("cpMsg", e.message); }
+  try { cpSetList(await cpJson("/api/coupang/candidates")); } catch {}
+}
+function cpRender(s) {
+  cpState.status = s;
+  $("cpDot").className = "dot" + (s.connected ? " on" : "");
+  $("cpWho").innerHTML = s.connected ? `연결됨 · 키 <code>${escHtml(s.keyHint)}</code>${s.subId ? ` · 채널 <b>${escHtml(s.subId)}</b>` : " · 채널 ID 없음"}` : "쿠팡 파트너스가 연결되지 않았습니다";
+  $("cpSetup").style.display = s.connected ? "none" : "";
+  $("cpDisconnect").style.display = s.connected ? "" : "none";
+  $("cpMeter").style.width = Math.min(100, s.calls.lastHour / s.calls.limit * 100) + "%";
+  $("cpMeterTxt").textContent = `${s.calls.lastHour}/${s.calls.limit}`;
+  if (s.lockedUntil) msg("cpMsg", `쿠팡이 호출을 막아 ${new Date(s.lockedUntil).toLocaleString("ko-KR")}까지 쉬는 중입니다.`, "warn");
+  const st = s.settings;
+  if (!$("cpCats").children.length) {
+    $("cpCats").innerHTML = Object.entries(s.categories).map(([id, n]) => `<label><input type="checkbox" value="${id}" ${st.categories.includes(+id) ? "checked" : ""}/>${escHtml(n)}</label>`).join("");
+    $("cpCats").onchange = cpCost;
+    $("cpOrders").checked = st.useOrders;
+    $("cpEvery").value = String(st.track.everyHours);
+    $("cpTrack").checked = st.track.enabled;
+    $("cpAuto").checked = st.auto.enabled;
+    $("cpTime").value = st.auto.time;
+    $("cpCount").value = String(st.auto.count);
+    $("cpDuration").value = String(st.auto.duration);
+    if (st.auto.voice) $("cpVoice").value = st.auto.voice;
+    $("cpAi").value = st.auto.aiImages?.mode === "add" ? "add" : "none";
+    $("cpUpload").value = ["private", "unlisted"].includes(st.auto.upload?.mode) ? st.auto.upload.mode : "none";
+    $("cpIg").checked = Boolean(st.auto.instagram); $("cpTt").checked = Boolean(st.auto.tiktok);
+  }
+  $("cpAutoInfo").textContent = [
+    s.lastResearch ? `마지막 기록 ${ago(s.lastResearch)}` : "아직 기록 없음",
+    `기록 ${s.snapshots}개`,
+    s.auto?.lastDay ? `마지막 자동 제작 ${s.auto.lastDay}` : "",
+  ].filter(Boolean).join(" · ");
+  cpCost();
+}
+const cpCats = () => [...$("cpCats").querySelectorAll("input:checked")].map(i => +i.value);
+function cpCost() {
+  const n = cpCats().length + 1 + ($("cpOrders").checked ? 1 : 0);
+  const left = cpState.status ? cpState.status.calls.limit - cpState.status.calls.lastHour : 0;
+  $("cpResInfo").textContent = `이번 리서치 호출 ${n}회 · 남은 호출 ${left}회`;
+  $("cpResearch").disabled = !cpState.status?.connected || n > left || cpState.status?.running;
+}
+$("cpOrders").onchange = cpCost;
+
+$("cpConnect").onclick = async () => {
+  $("cpConnect").disabled = true; $("cpConnect").textContent = "확인 중…";
+  try {
+    await cpJson("/api/coupang/connect", { accessKey: $("cpAk").value, secretKey: $("cpSk").value, subId: $("cpSub").value });
+    $("cpSk").value = "";
+    msg("cpMsg", "연결됐어요! 이제 리서치를 눌러 보세요.", "ok");
+    cpRender(await cpJson("/api/coupang/status"));
+  } catch (e) { msg("cpMsg", e.message); }
+  finally { $("cpConnect").disabled = false; $("cpConnect").textContent = "연결하기"; }
+};
+$("cpDisconnect").onclick = async () => {
+  if (!confirm("쿠팡 파트너스 연결을 해제할까요? (저장된 키 삭제)")) return;
+  await cpJson("/api/coupang/disconnect", {});
+  cpRender(await cpJson("/api/coupang/status"));
+};
+
+$("cpResearch").onclick = async () => {
+  const cats = cpCats();
+  if (!cats.length) return msg("cpResMsg", "카테고리를 하나 이상 골라 주세요.");
+  $("cpResearch").disabled = true; $("cpResearch").textContent = "리서치 중… (카테고리당 2초 정도)";
+  try {
+    await cpJson("/api/coupang/settings", { categories: cats, useOrders: $("cpOrders").checked });
+    const r = await cpJson("/api/coupang/research", { categories: cats, useOrders: $("cpOrders").checked });
+    cpSetList(r);
+  } catch (e) { msg("cpResMsg", e.message); }
+  finally { $("cpResearch").textContent = "🔎 지금 리서치"; cpRender(await cpJson("/api/coupang/status")); }
+};
+function cpSetList(r) {
+  cpState.items = r.items || [];
+  if (!r.ts) { $("cpList").innerHTML = ""; return; }
+  msg("cpResMsg",
+    (r.trendReady ? `${ago(r.ts)} 리서치 · ${r.compared} 기록과 비교한 급상승 순입니다.` : `${ago(r.ts)} 리서치 · 아직 비교할 이전 기록이 없어 현재 순위 기준입니다. 순위 자동 기록을 켜 두면 몇 시간 뒤부터 급상승이 잡힙니다.`) +
+    (r.errors?.length ? ` (일부 실패: ${r.errors.join(" / ")})` : ""), r.errors?.length ? "warn" : "ok");
+  cpList();
+}
+$("cpHideDone").onchange = cpList; $("cpOnlyUp").onchange = cpList;
+function cpList() {
+  let list = cpState.items;
+  if ($("cpHideDone").checked) list = list.filter(x => !x.produced);
+  if ($("cpOnlyUp").checked) list = list.filter(x => x.reasons.some(r => /↑|진입|상승|주문/.test(r)));
+  list = list.slice(0, 20);
+  $("cpList").innerHTML = list.length ? `<table class="grid cp"><tr><th></th><th></th><th>상품</th><th>왜 뜨나</th><th>점수</th></tr>` + list.map(x => `
+    <tr data-id="${x.productId}" class="${cpState.picked.has(x.productId) ? "on" : ""}">
+      <td><input type="checkbox" ${cpState.picked.has(x.productId) ? "checked" : ""}/></td>
+      <td>${x.image ? `<img src="${escHtml(x.image)}" loading="lazy" referrerpolicy="no-referrer"/>` : ""}</td>
+      <td><b>${escHtml(x.name.slice(0, 48))}</b><div style="font-size:12px;color:var(--muted)">${escHtml(x.categoryName)}${x.rank ? ` · ${x.rank}위` : ""} · ${won(x.price)}${x.isRocket ? " · 로켓" : ""}${x.produced ? ' · <span class="tag">만듦</span>' : ""}</div></td>
+      <td style="font-size:12px">${x.reasons.map(r => /↑|진입|상승|주문|특가/.test(r) ? `<span class="up">${escHtml(r)}</span>` : escHtml(r)).join("<br/>")}</td>
+      <td class="score">${x.score}</td></tr>`).join("") + "</table>"
+    : `<div style="font-size:13px;color:var(--muted);margin-top:10px">보여 줄 상품이 없습니다.</div>`;
+  $("cpList").querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = (e) => {
+    const id = tr.dataset.id, x = cpState.items.find(i => i.productId === id);
+    if (cpState.picked.has(id)) cpState.picked.delete(id);
+    else if (cpState.picked.size >= 10) return msg("cpPlanMsg", "한 번에 10개까지 고를 수 있어요.", "warn");
+    else cpState.picked.add(id);
+    if (x?.image) $("cpPhone").innerHTML = `<img src="${escHtml(x.image)}" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:contain;background:#fff"/>`;
+    cpState.plans = null; $("cpPlans").innerHTML = "";
+    cpList(); cpPicked();
+  });
+}
+function cpPicked() {
+  const n = cpState.picked.size;
+  $("cpPicked").innerHTML = n ? `<b>${n}개</b> 골랐어요: ` + [...cpState.picked].map(id => escHtml(cpState.items.find(i => i.productId === id)?.name.slice(0, 18) || id)).join(", ") : "고른 상품 없음 (2단계 표에서 눌러 고르세요)";
+  $("cpPlanBtn").disabled = $("cpProduce").disabled = !n;
+}
+function cpOpts() {
+  return {
+    duration: +$("cpDuration").value, voice: $("cpVoice").value, rate: "+15%", tone: "friendly",
+    aiImages: $("cpAi").value === "add" ? { mode: "add", kind: "lifestyle", count: 2 } : { mode: "none" },
+    upload: { mode: $("cpUpload").value, synthetic: true, comment: true },
+    instagram: $("cpIg").checked, tiktok: $("cpTt").checked,
+  };
+}
+$("cpPlanBtn").onclick = async () => {
+  $("cpPlanBtn").disabled = true; $("cpPlanBtn").textContent = "기획 중…";
+  try {
+    const { plans } = await cpJson("/api/coupang/plan", { productIds: [...cpState.picked] });
+    cpState.plans = plans;
+    $("cpPlans").innerHTML = plans.map(p => `<div class="plan"><b>${escHtml(p.shortName)}</b> · 첫 훅 <b class="h">${escHtml(p.hook)}</b><br/>
+      <span style="color:var(--muted)">${escHtml(p.angle)}${p.target ? ` · 타깃: ${escHtml(p.target)}` : ""}</span><br/>· ${p.features.map(escHtml).join("<br/>· ")}</div>`).join("");
+    msg("cpPlanMsg", "이 기획대로 만들려면 '기획하고 영상 만들기'를 누르세요.", "ok");
+  } catch (e) { msg("cpPlanMsg", e.message); }
+  finally { $("cpPlanBtn").disabled = false; $("cpPlanBtn").textContent = "📝 기획만 먼저 보기"; }
+};
+$("cpProduce").onclick = async () => {
+  $("cpProduce").disabled = true; $("cpProduce").textContent = "기획하는 중…";
+  try {
+    const r = await cpJson("/api/coupang/produce", { productIds: [...cpState.picked], plans: cpState.plans || undefined, opts: cpOpts() });
+    cpState.picked.clear(); cpState.plans = null; $("cpPlans").innerHTML = ""; cpPicked();
+    document.querySelector('.modes button[data-mode="batchMode"]').click();
+    watchBatch(r.id);
+  } catch (e) { msg("cpPlanMsg", e.message); }
+  finally { $("cpProduce").disabled = !cpState.picked.size; $("cpProduce").textContent = "🚀 기획하고 영상 만들기"; }
+};
+$("cpSaveAuto").onclick = async () => {
+  if (!/^\d{1,2}:\d{2}$/.test($("cpTime").value.trim())) return msg("cpAutoMsg", "시각은 10:00 처럼 적어 주세요.");
+  try {
+    await cpJson("/api/coupang/settings", {
+      categories: cpCats(), useOrders: $("cpOrders").checked,
+      track: { enabled: $("cpTrack").checked, everyHours: +$("cpEvery").value },
+      auto: { enabled: $("cpAuto").checked, time: $("cpTime").value.trim(), count: +$("cpCount").value, ...cpOpts() },
+    });
+    msg("cpAutoMsg", $("cpAuto").checked ? `저장했어요. 매일 ${$("cpTime").value} 에 급상승 상품 ${$("cpCount").value}개를 자동으로 만듭니다 (앱이 켜져 있을 때).` : "저장했어요.", "ok");
+  } catch (e) { msg("cpAutoMsg", e.message); }
+};
+cpPicked();
 </script>
 </body>
 </html>

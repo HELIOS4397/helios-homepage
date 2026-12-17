@@ -143,13 +143,14 @@ const batches = new Map();
  * @param {object} o.settings     { voice, rate, tone, referenceId, duration, sceneCount, bgm,
  *                                  upload: { mode, startAt, intervalHours, synthetic, comment } }
  */
-export function startBatch({ products, files, settings }) {
+export function startBatch({ products, files, settings, label }) {
   const id = "b" + randomUUID().slice(0, 7);
   const b = {
     id,
     status: "running",
     createdAt: Date.now(),
     settings: { ...settings, bgm: settings.bgm ? "(업로드됨)" : "" },
+    ...(label && { label }),
     items: products.map((p, i) =>
       office.track(
         {
@@ -163,7 +164,7 @@ export function startBatch({ products, files, settings }) {
       )
     ),
   };
-  office.say("director", `CSV 일괄 제작 ${products.length}개 들어왔어요! 하나씩 갑니다.`);
+  office.say("director", `${label || `CSV 일괄 제작 ${products.length}개`} 들어왔어요! 하나씩 갑니다.`);
   batches.set(id, b);
   run(b, products, files, settings).catch((e) => {
     b.status = "error";

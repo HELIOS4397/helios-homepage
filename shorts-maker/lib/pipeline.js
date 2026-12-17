@@ -1,4 +1,5 @@
 // 영상 한 편 만들기 / 유튜브 업로드 공통 처리 (단건 화면과 CSV 일괄 처리에서 함께 사용)
+import { disclosure } from "./disclosure.js";
 import { mkdir, readFile, writeFile, copyFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -126,5 +127,5 @@ export async function uploadToTikTok(base, opts = {}, job = {}) {
 }
 
 export function affiliateComment(link) {
-  return `👉 구매 링크: ${link}\n이 포스팅은 제휴 마케팅 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.`;
+  return `👉 구매 링크: ${link}\n${disclosure(link)}`;
 }

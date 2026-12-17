@@ -58,6 +58,7 @@ const KIND_TASK = {
   youtube: "업로드 부탁해요.",
   instagram: "업로드 부탁해요.",
   tiktok: "업로드 부탁해요.",
+  coupang: "쿠팡에서 요즘 뜨는 상품 좀 찾아 주세요! 🛒",
 };
 const QUIET_START = new Set(["script", "scrape", "reference"]); // 짧은 작업은 대표 공지 생략
 // 다음 담당에게 넘길 때
@@ -91,7 +92,7 @@ export function classify(msg = "") {
 
 const DEFAULT = {
   render: ["editor", "voice"], imagegen: ["painter"], officeart: ["painter"], youtube: ["yt"], instagram: ["ig"], tiktok: ["tt"],
-  batch: ["scout"], scrape: ["scout"], script: ["writer"], reference: ["analyst"],
+  batch: ["scout"], coupang: ["scout", "analyst"], scrape: ["scout"], script: ["writer"], reference: ["analyst"],
 };
 
 // ---------------- 방송 ----------------

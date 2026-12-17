@@ -1,4 +1,5 @@
 // AI 대본 생성: 상품 정보 → 쇼핑 쇼츠 대본(장면별 나레이션/자막) + 업로드용 메타데이터
+import { disclosure } from "./disclosure.js";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
@@ -75,7 +76,7 @@ ${ref ? referenceRules(ref, sceneCount) : `- 1번 장면은 3초 안에 스크�
 - 나레이션은 한 장면당 1~2문장, 자연스럽게 읽히는 구어체
 - caption은 나레이션의 핵심만 담은 짧은 문구
 - 이미지는 장면 흐름에 맞게 골고루 배분
-- description에는 상품 소개 2~3줄과 ${p.affiliateLink ? `구매 링크(${p.affiliateLink})` : "구매 링크 자리 표시 [구매링크]"}를 포함하고, 제휴 링크인 경우 "이 포스팅은 제휴 마케팅 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다." 문구를 마지막 줄에 넣으세요
+- description에는 상품 소개 2~3줄과 ${p.affiliateLink ? `구매 링크(${p.affiliateLink})` : "구매 링크 자리 표시 [구매링크]"}를 포함하고, 제휴 링크인 경우 "${disclosure(p.affiliateLink)}" 문구를 마지막 줄에 그대로 넣으세요
 - hashtags는 # 포함 5~8개, 첫 번째는 #shorts`;
 
   const response = await client.messages.parse({
@@ -124,7 +125,7 @@ export function templateScript(p) {
   const name = p.name || "이 상품";
   const imageCount = Math.max(1, p.imageCount || 1);
   const feats = String(p.features || "")
-    .split(/\n|,|·|•/)
+    .split(/\n|,(?!\d{3})|·|•/) // 24,600원 같은 숫자 쉼표는 나누지 않음
     .map((s) => s.trim())
     .filter(Boolean)
     .slice(0, 4);
@@ -153,7 +154,7 @@ export function templateScript(p) {
       `${name} 실사용 추천!\n${feats.map((f) => `✔ ${f}`).join("\n")}\n\n` +
       `👉 구매 링크: ${p.affiliateLink || "[구매링크]"}\n\n` +
       (p.affiliateLink
-        ? "이 포스팅은 제휴 마케팅 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+        ? disclosure(p.affiliateLink)
         : ""),
     hashtags: ["#shorts", "#쇼핑", "#추천템", "#꿀템", "#내돈내산"],
     source: "template",

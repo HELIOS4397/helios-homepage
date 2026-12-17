@@ -19,6 +19,7 @@ import * as tiktok from "./lib/tiktok.js";
 import * as imagegen from "./lib/imagegen.js";
 import * as office from "./lib/office.js";
 import * as officeArt from "./lib/officeArt.js";
+import * as coupang from "./lib/coupang.js";
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
@@ -453,6 +454,25 @@ app.delete("/api/office/art", async (_req, res) => {
   res.json({ ok: true });
 });
 
+// ---------------- 쿠팡 파트너스 자동화 ----------------
+const cp = (fn) => async (req, res) => {
+  try { res.json(await fn(req)); } catch (e) { res.status(400).json({ error: e.message }); }
+};
+app.get("/api/coupang/status", cp(async () => ({ ...(await coupang.status()), settings: await coupang.getSettings(), categories: coupang.CATEGORIES, auto: await coupang.autoState() })));
+app.post("/api/coupang/connect", cp((req) => coupang.connect(req.body || {})));
+app.post("/api/coupang/disconnect", cp(async () => (await coupang.disconnect(), { ok: true })));
+app.post("/api/coupang/settings", cp((req) => coupang.saveSettings(req.body || {})));
+app.get("/api/coupang/candidates", cp(() => coupang.latest()));
+app.post("/api/coupang/research", cp((req) => coupang.research({ ...(req.body || {}), reason: "수동" })));
+app.post("/api/coupang/plan", cp(async (req) => {
+  const ids = (req.body?.productIds || []).map(String);
+  const cur = await coupang.latest();
+  const pick = ids.map((id) => cur.items.find((x) => x.productId === id)).filter(Boolean);
+  if (!pick.length) throw new Error("기획할 상품을 골라 주세요");
+  return { plans: await coupang.plan(pick.slice(0, 10)) };
+}));
+app.post("/api/coupang/produce", cp((req) => coupang.produce(req.body || {})));
+
 app.get("/api/jobs/:id", (req, res) => {
   const job = jobs.get(req.params.id);
   if (!job) return res.status(404).json({ error: "작업 없음" });
@@ -483,6 +503,7 @@ app.get("/api/library", async (_req, res) => {
 const PORT = process.env.PORT || 3939;
 youtube.setRedirectUri(`http://localhost:${PORT}/auth/google/callback`);
 tiktok.setRedirectUri(`http://localhost:${PORT}/auth/tiktok/callback`);
+coupang.startScheduler();
 app.listen(PORT, () => {
   console.log(`\n🎬 쇼핑 쇼츠 자동 제작기 실행 중 → http://localhost:${PORT}`);
   console.log(`   AI 대본: ${hasClaudeCredentials() ? "Claude 연결됨" : "API 키 없음 → 템플릿 대본 사용"}`);
