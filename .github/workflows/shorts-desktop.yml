@@ -65,6 +65,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          TAG="${{ github.ref_name }}"
           cat > notes.md <<'NOTES'
           ## 🎬 영상 공장
 
@@ -89,7 +90,11 @@ jobs:
           - AI 대본은 메뉴 **파일 → 설정 파일**에 Claude 키를 넣으면 켜집니다 (없으면 기본 틀 대본).
           - 완성 영상은 `동영상/영상 공장` 폴더에 저장됩니다.
           NOTES
-          gh release create "$GITHUB_REF_NAME" files/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "영상 공장 ${GITHUB_REF_NAME#shorts-v}" \
-            --notes-file notes.md
+          TITLE="영상 공장 ${TAG#shorts-v}"
+          # 웹에서 릴리스를 먼저 만들었으면 그 페이지에 파일만 붙이고 안내문을 채움
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" files/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file notes.md
+          else
+            gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes-file notes.md
+          fi
