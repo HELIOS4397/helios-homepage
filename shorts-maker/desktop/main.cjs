@@ -12,6 +12,7 @@ const URL_HOME = `http://localhost:${PORT}/`;
 const APP_ROOT = path.join(__dirname, "..");
 
 if (!app.requestSingleInstanceLock()) app.quit();
+app.commandLine.appendSwitch("lang", "ko-KR"); // 파일 선택·날짜 입력 같은 기본 문구도 한국어로
 
 // ---------- 폴더 · 도구 위치 ----------
 const DATA_DIR = app.getPath("userData");                       // 작업 파일, 연결 정보, 설정
