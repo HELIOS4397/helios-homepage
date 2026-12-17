@@ -1698,6 +1698,8 @@ const tp = { res: null, picked: new Map(), plan: null, polling: null };
 const tpFormat = () => document.querySelector('input[name="tpFormat"]:checked').value;
 function tpLengths() {
   const long = tpFormat() === "long";
+  $("tpPhone").classList.toggle("land", long);
+  if (!$("tpPhone").querySelector("video")) $("tpPhone").innerHTML = long ? "완성된 가로 영상이<br/>여기서 재생됩니다" : "완성된 영상이<br/>여기서 재생됩니다";
   $("tpLength").innerHTML = long ? [3, 5, 8, 10].map(m => `<option value="${m}" ${m === 5 ? "selected" : ""}>약 ${m}분</option>`).join("")
     : [30, 45, 60].map(s => `<option value="${s}" ${s === 45 ? "selected" : ""}>약 ${s}초</option>`).join("");
   $("tpAiCount").innerHTML = (long ? [4, 6, 9, 12] : [3, 4, 6]).map(n => `<option ${n === (long ? 6 : 4) ? "selected" : ""}>${n}</option>`).join("");
